@@ -25,6 +25,7 @@ it('opens account details, traps focus, shields shortcuts, and restores focus on
   try {
     fireEvent.keyDown(window, { key: 'l' }); expect(shortcut).not.toHaveBeenCalled();
     fireEvent.keyDown(window, { key: 'Tab' }); expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Sign out' }));
+    fireEvent.keyDown(window, { key: 'Tab' }); expect(document.activeElement).toBe(screen.getByLabelText('Language'));
     fireEvent.keyDown(window, { key: 'Tab' }); expect(document.activeElement).toBe(screen.getByText('Danger Zone'));
     expect(screen.getByRole('button', { name: 'Sign out' }).closest('details')).toBeNull();
     fireEvent.keyDown(window, { key: 'Tab' }); expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close account dialog' }));

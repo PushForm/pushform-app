@@ -166,23 +166,33 @@ it('falls back to Home for a corrupt snapshot and ignores another account’s re
   expect(sessionStorage.getItem('pushform:account:bob:pushform:workspace-screen:v1')).toBe('workspace');
 });
 
-it('switches languages in place and preserves document names and drafts', async () => {
+it('switches languages in place from Your account and preserves document names and drafts', async () => {
   const { cloud, api } = await signedIn();
   render(<App cloud={cloud} cloudFiles={api} />);
-  const picker = await screen.findByRole('combobox', { name: 'Language' });
+  await screen.findByRole('button', { name: 'Account: artist@example.com' });
+  expect(screen.queryByRole('combobox', { name: 'Language' })).toBeNull();
+  const selectLanguage = (code: string) => {
+    fireEvent.click(screen.getByRole('button', { name: /^(Account|Cuenta|Compte): artist@example\.com$/ }));
+    fireEvent.change(screen.getByLabelText(/^(Language|Idioma|Langue)$/), { target: { value: code } });
+    fireEvent.click(screen.getByRole('button', { name: /^(Close account dialog|Cerrar ventana de cuenta|Fermer la fenêtre du compte)$/ }));
+  };
   try {
-    fireEvent.change(picker, { target: { value: 'es' } });
+    selectLanguage('es');
     expect(document.documentElement.lang).toBe('es');
     expect(localStorage.getItem('pushform.language')).toBe('es');
     fireEvent.click(await screen.findByRole('button', { name: /Crear un modelo/ }));
     fireEvent.change(screen.getByLabelText('Nombre del documento'), { target: { value: 'Rectangle' } });
-    fireEvent.change(screen.getByLabelText('Idioma'), { target: { value: 'fr' } });
+    selectLanguage('fr');
     expect(screen.getByDisplayValue('Rectangle')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Créer un document' }));
     expect(await screen.findByLabelText('Modèle 3D: Rectangle')).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: /^(Language|Idioma|Langue)$/ })).toBeNull();
     fireEvent.click(screen.getByLabelText('Menu principal'));
     expect(screen.getByRole('menuitem', { name: 'Nouveau modèle' })).toBeTruthy();
   } finally {
+    if (!screen.queryByRole('dialog')) {
+      fireEvent.click(screen.getByRole('button', { name: /^(Account|Cuenta|Compte): artist@example\.com$/ }));
+    }
     fireEvent.change(screen.getByRole('combobox', { name: /^(Language|Idioma|Langue)$/ }), { target: { value: 'en' } });
   }
 });

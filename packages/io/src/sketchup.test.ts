@@ -411,7 +411,7 @@ describe('SketchUp import', () => {
     expect(activeStyle(doc).modeling).toMatchObject({ sectionPlanesVisible: true, sectionCutsVisible: true });
   });
 
-  it('reads no section display from a 2021+ file whose rendering options lack it', () => {
+  it('reads no section display from a 2021+ file whose rendering options lack it', async () => {
     // Rename the 0x7375 record inside the 0x733c rendering options record.
     const bytes = readFileSync(new URL('../../testing/assets/sketchup/section-display-2027.skp', import.meta.url));
     const zipAt = bytes.indexOf(Buffer.from([0x50, 0x4b, 3, 4]));
@@ -425,8 +425,8 @@ describe('SketchUp import', () => {
     const file = new Uint8Array(zipAt + zip.length);
     file.set(bytes.subarray(0, zipAt));
     file.set(zip, zipAt);
-    expect(parseSkp(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)).sectionDisplay).toEqual({ planes: false, cuts: true });
-    expect(parseSkp(file.buffer).sectionDisplay).toBeNull();
+    expect((await readSketchUp(bytes)).sectionDisplay).toEqual({ planes: false, cuts: true });
+    expect((await readSketchUp(file)).sectionDisplay).toBeNull();
   });
 
   it('opens the display units of pre-2021 files, with fraction precision as a power of two', async () => {

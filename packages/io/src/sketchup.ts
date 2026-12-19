@@ -10,6 +10,7 @@ import { meshTopologyProblems } from '@pushform/kernel';
 import { addThroughSplits, insertSplits, shadedRegion, splitSegment, type FacePiece, type ShadedRegion } from './sketchupCrossingFaces';
 import type { BackgroundStyle, CurveKind, EdgeStyle, EdgeStyleMode, FaceStyle, FaceStyleMode, ModelingColors, MeshPartGeometry, MeshPartSource } from '@pushform/model';
 import { fastHash, hashImageBytes, imageSizeFromHeader } from '@pushform/model';
+import { sketchUpRendering } from './sketchupRendering';
 import { TiffError, tiffToPng } from './tiff';
 import type {
   ConstructionLine, ConstructionPoint, Definition, Dimension, Edge, Face, Material, SectionPlane, SkpModel,
@@ -361,7 +362,7 @@ export async function readSketchUp(bytes: Uint8Array, onProgress?: (p: ImportPro
   } catch (cause) {
     throw new Error(`Could not read this SketchUp file. The reader does not support every SketchUp version or record. Try saving a copy in a newer SketchUp version. ${cause instanceof Error ? cause.message : ''}`);
   }
-  const scene = prepareSketchUp(model, onProgress, SKETCHUP_FORMAT, options);
+  const scene = prepareSketchUp({ ...model, ...sketchUpRendering(bytes, model) }, onProgress, SKETCHUP_FORMAT, options);
   // The same hash as images added in the app, so a later import or library texture can share the asset.
   for (const image of scene.images) image.sha256 = await hashImageBytes(image.bytes);
   return scene;

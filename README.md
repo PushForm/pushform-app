@@ -6,6 +6,8 @@
 
 TypeScript monorepo (pnpm). Geometry kernel: Rust on [Manifold](https://github.com/elalish/manifold), compiled to WebAssembly and run in a Web Worker. Renderer: three.js (WebGL2). UI: React. Desktop: Tauri 2. Cloud: Supabase.
 
+PushForm uses [OpenSKP](https://github.com/iamahsanmehmood/openskp) to read and write SketchUp (`.skp`) files.
+
 ## Develop
 
 The kernel needs Rust, Emscripten and cmake. The tested versions are in `scripts/kernel-wasm-artifact.mjs`:

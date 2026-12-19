@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { LanguagePicker, useTranslate } from '../language';
 import { registerGuidanceTargets } from '../guidance';
 import { useLayoutEffect, useEffect, useRef, useState, type ChangeEvent, type JSX } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
@@ -102,6 +103,7 @@ export function TopBar({ session, cloud, cloudFiles, buildInfo, autosave, onHome
   /** Clears the active document's AI Chat conversation. */
   onClearChat?: (() => void) | undefined;
 }): JSX.Element {
+  const tr = useTranslate();
   const requestsRef = useRef(onRequests);
   requestsRef.current = onRequests;
   const clearChatRef = useRef(onClearChat);
@@ -835,7 +837,7 @@ export function TopBar({ session, cloud, cloudFiles, buildInfo, autosave, onHome
 
   return (
     <header className="pf-topbar" data-tauri-drag-region>
-      <button type="button" className="pf-brand" aria-label="PushForm home" onClick={onHome}>
+      <button type="button" className="pf-brand" aria-label={tr('PushForm home')} onClick={onHome}>
         <img className="pf-brand-logo" src="/pf-logo-mark.svg" alt="" width={24} height={24} />
         <span className="pf-brand-name">PushForm</span>
       </button>
@@ -843,7 +845,7 @@ export function TopBar({ session, cloud, cloudFiles, buildInfo, autosave, onHome
         <button
           type="button"
           className="pf-iconbtn"
-          aria-label="Main menu"
+          aria-label={tr('Main menu')}
           data-guidance-id="menu:main"
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen(!menuOpen)}
@@ -867,7 +869,7 @@ export function TopBar({ session, cloud, cloudFiles, buildInfo, autosave, onHome
                     item.action();
                   }}
                 >
-                  {item.label}
+                  {tr(item.label)}
                 </button>
               </li>
             ))}
@@ -878,28 +880,29 @@ export function TopBar({ session, cloud, cloudFiles, buildInfo, autosave, onHome
         ref={inputRef}
         type="file"
         hidden
-        aria-label="Open PushForm file"
+        aria-label={tr('Open PushForm file')}
         onChange={(event) => {
           void openFallback(event);
         }}
       />
-      <input ref={modelImportInput} type="file" hidden accept=".skp,.skb,.dae,.obj,.3ds,.stl,.dxf,.dwg,.gltf,.glb,.step,.stp,.zip,.kmz,.png,.jpg,.jpeg,.gif,.bmp,.webp" aria-label="Import model file"
+      <input ref={modelImportInput} type="file" hidden accept=".skp,.skb,.dae,.obj,.3ds,.stl,.dxf,.dwg,.gltf,.glb,.step,.stp,.zip,.kmz,.png,.jpg,.jpeg,.gif,.bmp,.webp" aria-label={tr('Import model file')}
         onChange={event => { void importModelFallback(event); }} />
       {saveVersion && autosave && cloudFiles ? <SaveVersionDialog tab={saveVersion} session={session} files={cloudFiles} saves={autosave} onClose={() => setSaveVersion(null)} onShare={commons?.account ? setPublishSnapshot : undefined} /> : null}
       {publishSnapshot && commons?.account ? <PublishSnapshot account={commons.account} filesUrl={commons.filesUrl} snapshot={publishSnapshot} onClose={() => setPublishSnapshot(null)} /> : null}
       <DocumentTabs onActivate={onModelTab} activeExtra={commonsActive} extraTab={commonsOpen && onBrowseCommons ? <div className={`pf-document-tab${commonsActive ? ' is-active' : ''}`}>
         <button type="button" className="pf-document-tab-select" aria-current={commonsActive ? 'page' : undefined} onClick={onBrowseCommons}><Icon name="commons" size={16}/><span className="pf-document-tab-name">Commons</span></button>
-        <button type="button" className="pf-document-tab-close" aria-label="Close Commons" onClick={onCloseCommons}>×</button>
+        <button type="button" className="pf-document-tab-close" aria-label={tr('Close Commons')} onClick={onCloseCommons}>×</button>
       </div> : undefined} session={session} onClose={closeTab} onNewLayout={newLayout} />
       {choosingTemplate ? <LayoutTemplateChooser busy={templateBusy} savedTemplates={cloudFiles ?
         <CloudBrowser api={cloudFiles} session={session} owner={cloudOwner} templatesOnly embedded
           onBusyChange={setTemplateBusy} onClose={() => setChoosingTemplate(false)} /> : undefined} onCancel={() => setChoosingTemplate(false)} onCreate={templateId => {
         session.newLayout(templateId); setChoosingTemplate(false);
       }} /> : null}
-      <ToolButton type="button" className="pf-iconbtn pf-document-save" aria-label={autosave ? 'Save version' : 'Save'}
-        title={`${autosave ? 'Save version' : 'Save'} (${typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘S' : 'Ctrl+S'})`}
+      <ToolButton type="button" className="pf-iconbtn pf-document-save" aria-label={autosave ? tr('Save version') : tr('Save')}
+        title={`${autosave ? tr('Save version') : tr('Save')} (${typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘S' : 'Ctrl+S'})`}
         disabled={commonsActive} onClick={() => fileActions.current.save()}><Icon name="save" size={20}/></ToolButton>
       <CommandSearch compact source={() => commandSearchSourceFor(session.active)} />
+      <LanguagePicker />
       <AccountControl compact cloud={cloud} onExtensions={onExtensions} />
       {aboutOpen ? <AboutDialog build={buildInfo ?? UNKNOWN_BUILD} onClose={() => setAboutOpen(false)} /> : null}
       {cloudBrowser && cloudFiles ? <CloudBrowser api={cloudFiles} session={session} owner={cloudOwner}
@@ -946,7 +949,7 @@ export function TopBar({ session, cloud, cloudFiles, buildInfo, autosave, onHome
             <p>Recover unsaved changes to {recoveries[0]!.name}?</p>
             <div className="pf-modal-actions">
               <button type="button" onClick={() => resolveRecovery(recoveries[0]!, true)}>Recover</button>
-              <button type="button" onClick={() => resolveRecovery(recoveries[0]!, false)}>Discard</button>
+              <button type="button" onClick={() => resolveRecovery(recoveries[0]!, false)}>{tr('Discard')}</button>
             </div>
           </div>
         </div>

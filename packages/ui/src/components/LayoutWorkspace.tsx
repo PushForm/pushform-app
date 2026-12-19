@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { layoutDimensionUnits, layoutDrawingUnits, operateLayoutPaths, validateLayoutPathOperand, type LayoutPathOperation } from '@pushform/layout';
 import { resizedViewportCamera, layoutModelFields, viewportSourceKey as modelSourceRevisionKey, previewLayoutModelAnnotation, type LayoutModelAttachment } from '@pushform/layout';
 import { LayoutDocumentHost } from '@pushform/commands';
@@ -1133,6 +1134,7 @@ export function LayoutWorkspace({
   /** Cloud files for model references; `saves` counts cloud model saves in this session, each prompting a freshness check. */
   cloud?: (LayoutCloudAccess & { saves: number }) | undefined;
 }): JSX.Element {
+  const tr = useTranslate();
   const version = useDocumentVersion(tab);
   const imageLoads = useLayoutAssetLoads();
   const [choosingModel, setChoosingModel] = useState(false);
@@ -4426,17 +4428,17 @@ export function LayoutWorkspace({
             linkCloudModel(tab, cloudApi, file).then(referenceId => { setViewportSourceKey(`reference:${referenceId}`); chooseTool('viewport'); },
               error => setVcbError(error instanceof Error ? error.message : 'The model could not be linked.'));
           }} /> : null}
-        <nav className="pf-toolbar pf-layout-ribbon" data-orientation="horizontal" aria-label="Layout tools">
-          {TOOL_GROUPS.map(group => <div key={group.title} className="pf-layout-ribbon-group" role="group" aria-label={group.title}>
+        <nav className="pf-toolbar pf-layout-ribbon" data-orientation="horizontal" aria-label={tr('Layout tools')}>
+          {TOOL_GROUPS.map(group => <div key={group.title} className="pf-layout-ribbon-group" role="group" aria-label={tr(group.title)}>
             <div className="pf-layout-ribbon-buttons">
           {group.tools.map(id => TOOLS.find(item => item.id === id)!).map((item) => item.id === 'select' ? (
-            <ToolStack key={item.id} title="Select" tools={SELECT_TOOLS} activeId={tool}
+            <ToolStack key={item.id} title={tr('Select')} tools={SELECT_TOOLS} activeId={tool}
               onSelect={(id) => chooseTool(id as LayoutTool)} />
           ) : item.id === 'boolean-union' ? (
-            <ToolStack key={item.id} title="Boolean" tools={BOOLEAN_TOOLS} activeId={tool}
+            <ToolStack key={item.id} title={tr('Boolean')} tools={BOOLEAN_TOOLS} activeId={tool}
               onSelect={id => chooseTool(id as LayoutTool)} />
           ) : item.id === 'dimension' ? (
-            <ToolStack key={item.id} title="Dimension" tools={DIMENSION_TOOLS} activeId={tool}
+            <ToolStack key={item.id} title={tr('Dimension')} tools={DIMENSION_TOOLS} activeId={tool}
               onSelect={(id) => chooseTool(id as LayoutTool)} />
           ) : item.id === 'fillet' ? (
             // Corner: one tool whose bar chooses Round (fillet) or Chamfer
@@ -4446,26 +4448,26 @@ export function LayoutWorkspace({
               type="button"
               className={`pf-toolbtn${isLayoutCornerTool(tool) ? ' is-active' : ''}`}
               title="Corner (Shift+F round, Shift+C chamfer)"
-              aria-label="Corner"
+              aria-label={tr('Corner')}
               aria-pressed={isLayoutCornerTool(tool)}
               onClick={() => chooseTool(lastCornerTool)}
             >
               <Icon name="tool-fillet" />
             </ToolButton>
           ) : item.id === 'line' ? (
-            <ToolStack key={item.id} title="Line" tools={LINE_TOOLS} activeId={tool}
+            <ToolStack key={item.id} title={tr('Line')} tools={LINE_TOOLS} activeId={tool}
               onSelect={(id) => chooseTool(id as LayoutTool)} />
           ) : item.id === 'arc' ? (
-            <ToolStack key={item.id} title="Arc" tools={ARC_TOOLS} activeId={tool}
+            <ToolStack key={item.id} title={tr('Arc')} tools={ARC_TOOLS} activeId={tool}
               onSelect={(id) => chooseTool(id as LayoutTool)} />
           ) : item.id === 'circle' ? (
-            <ToolStack key={item.id} title="Circle" tools={CIRCLE_TOOLS} activeId={tool}
+            <ToolStack key={item.id} title={tr('Circle')} tools={CIRCLE_TOOLS} activeId={tool}
               onSelect={(id) => chooseTool(id as LayoutTool)} />
           ) : item.id === 'rectangle' ? (
-            <ToolStack key={item.id} title="Rectangle" tools={RECTANGLE_TOOLS} activeId={tool}
+            <ToolStack key={item.id} title={tr('Rectangle')} tools={RECTANGLE_TOOLS} activeId={tool}
               onSelect={(id) => chooseTool(id as LayoutTool)} />
           ) : item.id === 'polygon' ? (
-            <ToolStack key={item.id} title="Polygon" tools={POLYGON_TOOLS} activeId={polygonTool}
+            <ToolStack key={item.id} title={tr('Polygon')} tools={POLYGON_TOOLS} activeId={polygonTool}
               onSelect={(id) => chooseTool(id as LayoutTool)} />
           ) : (
             <ToolButton
@@ -4473,8 +4475,8 @@ export function LayoutWorkspace({
               data-guidance-id={`toolbar:${item.id}`}
               type="button"
               className={`pf-toolbtn${tool === item.id ? ' is-active' : ''}`}
-              title={item.key ? `${item.title} (${item.key})` : item.title}
-              aria-label={item.title}
+              title={item.key ? `${tr(item.title)} (${item.key})` : tr(item.title)}
+              aria-label={tr(item.title)}
               aria-pressed={tool === item.id}
               onClick={() => chooseTool(item.id)}
             >
@@ -4482,7 +4484,7 @@ export function LayoutWorkspace({
             </ToolButton>
           ))}
           {group.title === 'Import' ? <>
-          <ToolButton type="button" className="pf-toolbtn" title="Import" aria-label="Import"
+          <ToolButton type="button" className="pf-toolbtn" title={tr('Import')} aria-label={tr('Import')}
             data-guidance-id="toolbar:import" data-guidance-action="layout.import" data-guidance-route="Toolbar > Import > Import"
             onClick={() => tab.commands.execute('layout.import')}><Icon name="image" size={24} /></ToolButton>
           <ToolButton type="button" className={`pf-toolbtn${tool === 'viewport' ? ' is-active' : ''}`} aria-label="Model View" aria-pressed={tool === 'viewport'}
@@ -4491,14 +4493,14 @@ export function LayoutWorkspace({
             onClick={() => { if (!viewportSources.length) setChoosingModel(true); else chooseTool('viewport'); }}><Icon name="tool-viewport" size={24} /></ToolButton>
           </> : null}
             </div>
-            <span className="pf-layout-ribbon-caption" aria-hidden="true">{group.title}</span>
+            <span className="pf-layout-ribbon-caption" aria-hidden="true">{tr(group.title)}</span>
           </div>)}
-          <div className="pf-layout-ribbon-group pf-layout-ribbon-present" role="group" aria-label="Present">
+          <div className="pf-layout-ribbon-group pf-layout-ribbon-present" role="group" aria-label={tr('Present')}>
             <div className="pf-layout-ribbon-buttons">
           <ToolButton type="button" className="pf-toolbtn pf-layout-present-button" title="Presentation mode" aria-label="Presentation mode"
             onClick={() => setPresenting(true)}><Icon name="presentation" size={24} /></ToolButton>
             </div>
-            <span className="pf-layout-ribbon-caption" aria-hidden="true">Present</span>
+            <span className="pf-layout-ribbon-caption" aria-hidden="true">{tr('Present')}</span>
           </div>
         </nav>
       <div className="pf-layout-main">
@@ -4639,7 +4641,7 @@ export function LayoutWorkspace({
               width: `${selectionBounds.width / page.size[0] * 100}%`, height: `${selectionBounds.height / page.size[1] * 100}%`, ...gripBoxTransform(singleGrip(selectedEntity, selectionBounds)) }}>
             {SCALE_HANDLES.filter((handle) => selectionBounds.width < 1e-6 ? handle.x === 0.5
               : selectionBounds.height < 1e-6 ? handle.y === 0.5 : true).map((handle) => <button
-                key={handle.name} type="button" className="pf-layout-scale-handle" aria-label={`${selectedEntity.text ? 'Resize text' : selectedEntity.image ? 'Resize image' : 'Scale'} ${handle.name}`} title={`${selectedEntity.text ? 'Resize text' : selectedEntity.image ? 'Resize image' : 'Scale'} ${handle.name}`}
+                key={handle.name} type="button" className="pf-layout-scale-handle" aria-label={`${selectedEntity.text ? 'Resize text' : selectedEntity.image ? 'Resize image' : tr('Scale')} ${handle.name}`} title={`${selectedEntity.text ? 'Resize text' : selectedEntity.image ? 'Resize image' : tr('Scale')} ${handle.name}`}
                 style={{ left: `${handle.x * 100}%`, top: `${handle.y * 100}%`, cursor: handle.cursor }}
                 onPointerDown={(event) => {
                   if (event.button !== 0) return;
@@ -4791,7 +4793,7 @@ export function LayoutWorkspace({
             onToggle={() => toggleSection('selection')}>
           <div className="pf-form-note">
             {selectedEntity
-              ? `${selectedEntity.kind === 'table' ? 'Table' : selectedEntity.kind === 'path' ? 'Path' : selectedEntity.kind === 'image' ? 'Image' : selectedEntity.kind === 'text' ? 'Text' : selectedEntity.kind === 'dimension' || selectedEntity.kind === 'angular-dimension' ? 'Dimension' : 'Label'} #${selectedEntity.id} · ${selectedEntity.points.length} points`
+              ? `${selectedEntity.kind === 'table' ? tr('Table') : selectedEntity.kind === 'path' ? 'Path' : selectedEntity.kind === 'image' ? 'Image' : selectedEntity.kind === 'text' ? tr('Text') : selectedEntity.kind === 'dimension' || selectedEntity.kind === 'angular-dimension' ? tr('Dimension') : tr('Label')} #${selectedEntity.id} · ${selectedEntity.points.length} points`
               : selectionIds.length > 1 ? `${selectionIds.length} objects selected` : 'Nothing selected · the style new shapes start with'}
           </div>
           {selectedEntity?.table && isLayoutLayerVisible(page, state, selectedEntity.layerId) ? <LayoutTablePanel key={`${page.id}:${selectedEntity.id}`} entity={selectedEntity} selected={tableCell} selection={tableSelection} onSelect={setTableCell} disabled={!canTransform}
@@ -4966,7 +4968,7 @@ export function LayoutWorkspace({
           </LayoutAccordion>
         </aside>
       </div>
-      <footer className="pf-layout-footer pf-statusbar" aria-label="Document status">
+      <footer className="pf-layout-footer pf-statusbar" aria-label={tr('Document status')}>
         <StatusHint className="pf-layout-footer-spacer">
           {catalogActive ? 'Browse community models. Open a document tab to keep working.' : statusNote !== null ? statusNote : tool === 'select' && importNote !== null ? importNote : tool === 'select' ? navigatingViewportId !== null ? vcbError ?? 'Drag to orbit, Shift+drag or middle-drag to pan, and scroll to zoom the view. Click outside it or press Esc when done.'
             : editingPathId !== null ? 'Drag vertices to edit. Delete removes the selected vertex. Esc returns to object selection.'
@@ -4975,13 +4977,13 @@ export function LayoutWorkspace({
             : tool === 'eraser' ? eraserMarks.dragging
               ? eraserMarks.ids.length ? `Release to erase ${eraserMarks.ids.length} ${eraserMarks.ids.length === 1 ? 'object' : 'objects'}. Esc cancels.` : 'Drag across objects to erase them. Esc cancels.'
               : 'Click an object to erase it, or drag across objects to erase them all.'
-            : tool === 'shape-builder' ? `${shapeBuilder.effectiveMode === 'add' ? 'Add' : 'Remove'}: click regions or drag across them. Shift reverses the mode. ${shapeBuilder.result?.sourceIndex !== null ? 'Only added sections are kept.' : 'Deleting alone keeps everything else.'} Enter applies; Escape cancels.`
+            : tool === 'shape-builder' ? `${shapeBuilder.effectiveMode === 'add' ? tr('Add') : tr('Remove')}: click regions or drag across them. Shift reverses the mode. ${shapeBuilder.result?.sourceIndex !== null ? 'Only added sections are kept.' : 'Deleting alone keeps everything else.'} Enter applies; Escape cancels.`
             : booleanOperation(tool) ? booleanIds.length ? 'Pick more shapes. Enter to apply; Escape to cancel.' : 'Click the target first, then the other shapes.'
             : tool === 'scale' ? scaleDraft
               ? `Scale: ${formatScalePercent(scaleDraft.factor)}. Move the pointer and click to finish, or type a scale, width or height in the tool options bar. Esc cancels.`
               : 'Click an object, or anywhere to scale the selection, to choose the base point.'
             : tool === 'move' ? moveDraft
-              ? `${moveDraft.copy ? 'Copy' : 'Move'}: click the destination, or type a distance or x, y offsets. Tap ${COPY_TOGGLE_KEYS} to toggle copying; hold Shift to move only horizontally or vertically. Esc cancels.`
+              ? `${moveDraft.copy ? tr('Copy') : tr('Move')}: click the destination, or type a distance or x, y offsets. Tap ${COPY_TOGGLE_KEYS} to toggle copying; hold Shift to move only horizontally or vertically. Esc cancels.`
               : 'Click an object, or anywhere to move the selection, to choose the base point. After a copy, type Nx or /N for an array.'
             : tool === 'rotate' ? rotationDraft?.reference
               ? `Rotation: ${rotationDraft.angleDeg.toFixed(1)}°. Click to finish, or type an angle. Esc cancels.`
@@ -5035,7 +5037,7 @@ export function LayoutWorkspace({
               <button type="button" role="menuitem" onClick={() => tab.commands.execute('layout.zoom.content')}>Fit Content</button>
               <button type="button" role="menuitem" disabled={!selectedEntity} onClick={() => {
                 if (selectedEntity) fitEntities([selectedEntity]);
-              }}>Zoom Selection</button>
+              }}>{tr('Zoom Selection')}</button>
             </div>
           ) : null}
           <button
@@ -5091,6 +5093,7 @@ function LayoutTextEditor({ entity, disabled, onChange, onBounds, fields, state,
   onBounds: (values: { widthMm?: number; heightMm?: number; anchor?: Point }) => void;
   onChange: (values: Partial<NonNullable<LayoutEntity['text']>>) => void;
 }): JSX.Element {
+  const tr = useTranslate();
   const text = entity.text!;
   const [token, setToken] = useState('PageNumber');
   const modelFields = layoutModelFields(entity);
@@ -5099,7 +5102,7 @@ function LayoutTextEditor({ entity, disabled, onChange, onBounds, fields, state,
   const fontStatus = layoutFontStatus(text.fontFamily);
   const fontAvailable = fontStatus === 'ready' || layoutFontAvailable(text.fontFamily);
   return <fieldset disabled={disabled}>
-    <legend>{entity.kind === 'label' ? 'Label' : 'Text'}</legend>
+    <legend>{entity.kind === 'label' ? tr('Label') : tr('Text')}</legend>
     <label>Text content<textarea aria-label="Text content" value={text.content}
       onChange={(event) => onChange(editLayoutTextContent(text, event.target.value))} /></label>
     <label>List<select value={text.list ?? 'none'} onChange={(event) => onChange({ list: event.target.value as 'none' | 'bullet' | 'number' })}>
@@ -5115,7 +5118,7 @@ function LayoutTextEditor({ entity, disabled, onChange, onBounds, fields, state,
     {token.trim() && !modelField && !/[<>\r\n]/.test(token) && !LAYOUT_AUTO_TEXT_TAGS.includes(token) && !LAYOUT_ACCOUNT_TAGS.includes(token) ? <label>Field type
       <select aria-label="Auto-text field type" value={layoutPageNumbering(token, state) ? 'page-number' : 'text'}
         onChange={(event) => event.target.value === 'page-number' ? onSetPageNumbering(token, DEFAULT_LAYOUT_PAGE_NUMBERING) : onSetField(token, '')}>
-        <option value="text">Text</option>
+        <option value="text">{tr('Text')}</option>
         <option value="page-number">Page number</option>
       </select>
     </label> : null}
@@ -5205,11 +5208,12 @@ function LayoutDimensionEditor({ annotationScale = 1, entity, disabled, onChange
   annotationScale?: number; entity: LayoutEntity; disabled: boolean;
   onChange: (style: Partial<LayoutLinearDimension>) => void; onDetach: () => void;
 }): JSX.Element {
+  const tr = useTranslate();
   const dim = entity.dimension!;
   const format = dim.format ?? 'decimal', scale = dim.scale ?? 1, points = format === 'decimal' && dim.units === 'pt';
   const presetIndex = LAYOUT_DIMENSION_SCALES.findIndex(preset => layoutDimensionScaleLabel(scale) === preset.label);
   return <fieldset disabled={disabled}>
-    <legend>Linear Dimension</legend>
+    <legend>{tr('Linear Dimension')}</legend>
     <p>{formatLinearDimension(dim)}</p>
     <p role="status">{dim.detached ? 'Detached — showing the last measured value.'
       : entity.modelAnnotation ? 'Automatically measured from model view' : dim.anchors.some(Boolean) ? associationLabel(dim.anchors) : 'Paper points'}</p>
@@ -5265,9 +5269,10 @@ function LayoutDimensionEditor({ annotationScale = 1, entity, disabled, onChange
 function LayoutAngularDimensionEditor({ annotationScale = 1, entity, disabled, onChange, onDetach }: {
   annotationScale?: number; entity: LayoutEntity; disabled: boolean; onChange: (style: Partial<LayoutAngularDimension>) => void; onDetach: () => void;
 }): JSX.Element {
+  const tr = useTranslate();
   const dim = entity.angularDimension!;
   return <fieldset disabled={disabled}>
-    <legend>Angular Dimension</legend><p>{formatAngularDimension(dim)}</p>
+    <legend>{tr('Angular Dimension')}</legend><p>{formatAngularDimension(dim)}</p>
     <p role="status">{dim.detached ? 'Detached — showing the last measured angle.'
       : dim.edgeAnchors ? 'Associated with straight edges' : (dim.rayDefinition?.anchors.some(Boolean) || dim.anchors.some(Boolean))
         ? associationLabel([...dim.anchors, ...(dim.rayDefinition?.anchors ?? [])]) : 'Paper points'}</p>

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import type { JSX } from 'react';
 import { useApp } from '../AppContext';
 import { useAppStore } from '../store';
@@ -9,6 +10,7 @@ import { platformKeyText } from '../platformKeys';
 
 /** Instructor: the active tool's title, its live step hint, and a static help blurb. */
 export function InstructorPanel(): JSX.Element {
+  const tr = useTranslate();
   const app = useApp();
   const toolId = useAppStore((s) => s.activeToolId);
   const instructor = useAppStore((s) => s.instructor);
@@ -20,13 +22,13 @@ export function InstructorPanel(): JSX.Element {
   const keys = [...barKeys(settings), ...(help?.keys ?? [])].map(([k, m]) => [platformKeyText(k, mac), m] as const);
   return (
     <div className="pf-instructor">
-      <h3 className="pf-instructor-title">{tool?.title ?? toolId ?? 'No tool'}</h3>
+      <h3 className="pf-instructor-title">{tr(tool?.title ?? toolId ?? 'No tool')}</h3>
       {instructor ? <p className="pf-instructor-status">{instructor}</p> : null}
       {help ? (
         <>
           <p className="pf-instructor-summary">{help.summary}</p>
           {keys.length ? (
-            <dl className="pf-instructor-keys" aria-label="Modifier keys">
+            <dl className="pf-instructor-keys" aria-label={tr('Modifier keys')}>
               {keys.map(([key, meaning]) => (
                 <div key={key} style={{ display: 'contents' }}>
                   <dt>{key}</dt>
@@ -37,7 +39,7 @@ export function InstructorPanel(): JSX.Element {
           ) : null}
         </>
       ) : (
-        <p className="pf-ei-muted">No help is written for this tool yet.</p>
+        <p className="pf-ei-muted">{tr('No help is written for this tool yet.')}</p>
       )}
     </div>
   );

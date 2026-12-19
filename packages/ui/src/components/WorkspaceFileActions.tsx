@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { cloudFileName, type CloudFilesApi, type CloudFolder, type CloudItemKind, type CloudProject } from '@pushform/cloud';
 import { displayDocumentName } from '../documentName';
@@ -23,6 +24,7 @@ export function WorkspaceFileActions({ api, item, disabled, onRun, onChanged, ch
   onRun: (action: () => Promise<void>) => Promise<void>;
   onChanged: (item: WorkspaceFileItem, change: { name?: string; projectId?: string; folderId?: string | null; trashed?: boolean }) => void;
 }): JSX.Element | null {
+  const tr = useTranslate();
   const [mode, setMode] = useState<'rename' | 'move' | null>(null);
   const [name, setName] = useState('');
   const [project, setProject] = useState(item.projectId);
@@ -101,15 +103,15 @@ export function WorkspaceFileActions({ api, item, disabled, onRun, onChanged, ch
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
       buttons[next]?.focus();
     }}>
-      {api.rename ? <button type="button" role="menuitem" disabled={disabled} onClick={() => { setMenuAt(null); setName(label); setMode('rename'); }}>Rename</button> : null}
+      {api.rename ? <button type="button" role="menuitem" disabled={disabled} onClick={() => { setMenuAt(null); setName(label); setMode('rename'); }}>{tr('Rename')}</button> : null}
       {(item.kind === 'document' && api.moveFile) || (item.kind === 'folder' && api.moveFolder) ? <button type="button" role="menuitem" disabled={disabled} onClick={() => {
         setMenuAt(null); setProject(item.projectId); setFolder(item.folderId ?? ''); setMode('move');
-      }}>Move…</button> : null}
+      }}>{tr('Move…')}</button> : null}
       {api.trash ? <button type="button" role="menuitem" disabled={disabled} onClick={() => { setMenuAt(null); void onRun(async () => {
         await api.trash!(item.kind, item.id); onChanged(item, { trashed: true }); close();
-      }); }}>Move to Trash</button> : null}
+      }); }}>{tr('Move to Trash')}</button> : null}
     </div> : null}
-    {mode ? <form ref={form} tabIndex={-1} className="pf-files-form" aria-label={`${mode === 'rename' ? 'Rename' : 'Move'} ${label}`} onSubmit={event => {
+    {mode ? <form ref={form} tabIndex={-1} className="pf-files-form" aria-label={`${mode === 'rename' ? tr('Rename') : tr('Move')} ${label}`} onSubmit={event => {
       event.preventDefault();
       void onRun(async () => {
         if (mode === 'rename') {
@@ -124,16 +126,16 @@ export function WorkspaceFileActions({ api, item, disabled, onRun, onChanged, ch
         close();
       });
     }}>
-      {mode === 'rename' ? <label>Name<input autoFocus value={name} maxLength={item.kind === 'document' ? 200 : 100} disabled={disabled} onChange={event => setName(event.target.value)} /></label> : <>
-        {item.kind === 'document' ? <label>Project<select aria-label="Project" value={project} disabled={disabled || !projectsReady} onChange={event => { setProject(event.target.value); setFolder(''); }}>
+      {mode === 'rename' ? <label>{tr('Name')}<input autoFocus value={name} maxLength={item.kind === 'document' ? 200 : 100} disabled={disabled} onChange={event => setName(event.target.value)} /></label> : <>
+        {item.kind === 'document' ? <label>{tr('Project')}<select aria-label={tr('Project')} value={project} disabled={disabled || !projectsReady} onChange={event => { setProject(event.target.value); setFolder(''); }}>
           {projects.map(value => <option key={value.id} value={value.id}>{value.name}</option>)}
         </select></label> : null}
-        <label>Folder<select aria-label="Folder" value={folder} disabled={disabled || !moveReady} onChange={event => setFolder(event.target.value)}>
-          <option value="">Project root</option>{folderTree((folders?.items ?? []).filter(value => !descendants.has(value.id))).map(({ folder: value, depth }) => <option key={value.id} value={value.id}>{'— '.repeat(depth)}{value.name}</option>)}
+        <label>{tr('Folder')}<select aria-label={tr('Folder')} value={folder} disabled={disabled || !moveReady} onChange={event => setFolder(event.target.value)}>
+          <option value="">{tr('Project root')}</option>{folderTree((folders?.items ?? []).filter(value => !descendants.has(value.id))).map(({ folder: value, depth }) => <option key={value.id} value={value.id}>{'— '.repeat(depth)}{value.name}</option>)}
         </select></label>
-        {error ? <p role="alert">{error} <button type="button" disabled={disabled} onClick={() => setRetry(value => value + 1)}>Retry destinations</button></p> : !moveReady ? <p role="status">Loading destinations…</p> : null}
+        {error ? <p role="alert">{error} <button type="button" disabled={disabled} onClick={() => setRetry(value => value + 1)}>{tr('Retry destinations')}</button></p> : !moveReady ? <p role="status">{tr('Loading destinations…')}</p> : null}
       </>}
-      <div><button type="submit" disabled={disabled || (mode === 'rename' ? !name.trim() : !moveReady)}>{mode === 'rename' ? 'Save name' : 'Move here'}</button><button type="button" disabled={disabled} onClick={close}>Cancel</button></div>
+      <div><button type="submit" disabled={disabled || (mode === 'rename' ? !name.trim() : !moveReady)}>{mode === 'rename' ? tr('Save name') : tr('Move here')}</button><button type="button" disabled={disabled} onClick={close}>{tr('Cancel')}</button></div>
     </form> : null}
   </div>;
 }

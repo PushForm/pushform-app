@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useLayoutEffect, useRef, useState, type JSX, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
@@ -20,6 +21,7 @@ export function LayoutContextMenu({ x, y, items, onClose, submenu = false, paren
   /** The menu's accessible name; submenus are always "Layout submenu". */
   label?: string;
 }): JSX.Element {
+  const tr = useTranslate();
   const root = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: x, top: y });
   const [open, setOpen] = useState<{ index: number; rect: DOMRect } | null>(null);
@@ -85,7 +87,7 @@ export function LayoutContextMenu({ x, y, items, onClose, submenu = false, paren
           onClose(); void item.action?.();
         }}>
         <span className="pf-layout-context-check" aria-hidden="true">{item.checked ? '✓' : ''}</span>
-        <span>{item.label}</span>{item.children ? <Icon name="chevron-right" size={15} /> : null}
+        <span>{tr(item.label)}</span>{item.children ? <Icon name="chevron-right" size={15} /> : null}
       </button>
     </div>)}
     {open && items[open.index]?.children ? <LayoutContextMenu x={open.rect.right - 2} y={open.rect.top - 5} parent={open.rect}

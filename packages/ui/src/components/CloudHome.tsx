@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { LanguagePicker, useLocale, useTranslate } from '../language';
 import { useEffect, useRef, useState, type FormEvent, type JSX } from 'react';
 import { CLOUD_PAGE_SIZE, cloudFileName, type CloudFile, type CloudFilesApi, type CloudFolder, type CloudItemKind, type CloudProject, type CloudSession, type CloudTrashItem } from '@pushform/cloud';
 import { LuArrowRight, LuChevronRight, LuClock3, LuEllipsis, LuFolder, LuFolderInput, LuFolderPlus, LuGrid2X2, LuList, LuPencil, LuPlus, LuRefreshCw, LuSearch, LuShieldCheck, LuTrash2, LuUndo2 } from 'react-icons/lu';
@@ -34,6 +35,8 @@ export function CloudHome({ api, cloud, recents, openTabs, ownerId, buildInfo, o
   /** Opens the extension manager from the account dialog. */
   onExtensions?: (() => void) | undefined;
 }): JSX.Element {
+  const tr = useTranslate();
+  const locale = useLocale();
   const [projects, setProjects] = useState<CloudProject[]>([]);
   const [scope, setScope] = useState('');
   const [search, setSearch] = useState('');
@@ -74,8 +77,8 @@ export function CloudHome({ api, cloud, recents, openTabs, ownerId, buildInfo, o
   const key = `${scope}:${search}:${page}:${refresh}:${savedKey}:${project ? currentFolder ?? 'root' : ''}`;
   const files = recent ? recents.filter(file => file.name.toLowerCase().includes(search.trim().toLowerCase())) : listing.key === key ? listing.files : [];
   const loading = !!api && !recent && !inTrash && listing.key !== key;
-  const title = recent ? 'Recently opened' : inTrash ? 'Trash' : projects.find(project => project.id === scope)?.name ?? 'Owned by me';
-  const date = (value: string): string => new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  const title = recent ? tr('Recently opened') : inTrash ? tr('Trash') : projects.find(project => project.id === scope)?.name ?? tr('Owned by me');
+  const date = (value: string): string => new Date(value).toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' });
   const itemName = (kind: CloudItemKind, name: string): string => kind === 'document' ? name.replace(/\.(pf|pfl)$/i, '') : name;
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const thumbnails = useThumbnails(files, view === 'grid');
@@ -168,7 +171,7 @@ export function CloudHome({ api, cloud, recents, openTabs, ownerId, buildInfo, o
   };
   const moveTree = moving?.kind === 'folder' ? destinationTree.filter(item => !under(item.folder, moving.id)) : destinationTree;
   const startCreate = (kind: NonNullable<typeof creating>): void => {
-    setCreateMenu(false); setCreating(kind); setName(kind === 'project' ? '' : kind === 'model' ? 'Untitled model' : 'Untitled drawing');
+    setCreateMenu(false); setCreating(kind); setName(kind === 'project' ? '' : kind === 'model' ? tr('Untitled model') : tr('Untitled drawing'));
     setDestination(projects.some(project => project.id === scope && project.name.toLowerCase() !== 'documents') ? scope : '');
     setDestinationFolder(project ? currentFolder : null); setError(null);
   };
@@ -238,116 +241,117 @@ export function CloudHome({ api, cloud, recents, openTabs, ownerId, buildInfo, o
     if (!api?.rename) return null;
     const menuKey = `${kind}:${id}`, label = itemName(kind, current);
     return <div className="pf-home-actions">
-      <button type="button" aria-label={`Actions for ${label}`} aria-haspopup="menu" aria-expanded={menuFor === menuKey} disabled={busy}
+      <button type="button" aria-label={`${tr('Actions for')} ${label}`} aria-haspopup="menu" aria-expanded={menuFor === menuKey} disabled={busy}
         onClick={() => setMenuFor(value => value === menuKey ? null : menuKey)}><LuEllipsis aria-hidden="true" /></button>
       {menuFor === menuKey ? <div className="pf-home-actions-menu" role="menu">
-        <button type="button" role="menuitem" onClick={() => startRename(kind, id, current)}>Rename</button>
-        <button type="button" role="menuitem" onClick={() => startMove(kind, id, projectId, folder)}>Move…</button>
-        <button type="button" role="menuitem" onClick={() => trashItem(kind, id)}>Move to Trash</button>
+        <button type="button" role="menuitem" onClick={() => startRename(kind, id, current)}>{tr('Rename')}</button>
+        <button type="button" role="menuitem" onClick={() => startMove(kind, id, projectId, folder)}>{tr('Move…')}</button>
+        <button type="button" role="menuitem" onClick={() => trashItem(kind, id)}>{tr('Move to Trash')}</button>
       </div> : null}
     </div>;
   };
   return <div className="pf-app pf-home">
     <header className="pf-home-header" data-tauri-drag-region>
-      <button className="pf-home-brand" type="button" aria-label="PushForm home" onClick={() => choose('')}>
+      <button className="pf-home-brand" type="button" aria-label={tr('PushForm home')} onClick={() => choose('')}>
         <img src="/pf-logo-mark.svg" alt="" width={28} height={28} /><span>PushForm</span>
       </button>
-      <label className="pf-home-search"><LuSearch aria-hidden="true" /><input type="search" aria-label="Search cloud files"
-        placeholder="Search your documents" value={search} onChange={event => { setSearch(event.target.value); setPage(0); setError(null); }} /></label>
+      <label className="pf-home-search"><LuSearch aria-hidden="true" /><input type="search" aria-label={tr('Search cloud files')}
+        placeholder={tr('Search your documents')} value={search} onChange={event => { setSearch(event.target.value); setPage(0); setError(null); }} /></label>
       <div className="pf-home-header-actions">
-        {onRequests ? <button ref={requestsButton} type="button" className="pf-home-requests-button" aria-label="AI Chat" title="AI Chat"
+        {onRequests ? <button ref={requestsButton} type="button" className="pf-home-requests-button" aria-label={tr('AI Chat')} title={tr('AI Chat')}
           aria-haspopup="dialog" aria-expanded={requestsOpen} onClick={() => onRequests(requestsButton.current)}><RiChatAiLine aria-hidden="true" /></button> : null}
+        <LanguagePicker />
         <AccountControl cloud={cloud} onExtensions={onExtensions} />
       </div>
     </header>
     <div className="pf-home-body">
-      <aside className="pf-home-sidebar" aria-label="Library navigation">
+      <aside className="pf-home-sidebar" aria-label={tr('Library navigation')}>
         <div className="pf-home-create" ref={createBox}>
-          <button className="pf-home-primary" type="button" disabled={!api || busy} aria-haspopup="menu" aria-expanded={createMenu} onClick={() => setCreateMenu(value => !value)}><LuPlus /> Create <span>⌄</span></button>
+          <button className="pf-home-primary" type="button" disabled={!api || busy} aria-haspopup="menu" aria-expanded={createMenu} onClick={() => setCreateMenu(value => !value)}><LuPlus /> {tr('Create')} <span>⌄</span></button>
           {createMenu ? <div className="pf-home-create-menu" role="menu" onKeyDown={event => { if (event.key === 'Escape') setCreateMenu(false); }}>
-            <button type="button" role="menuitem" onClick={() => startCreate('model')}>New model</button>
-            <button type="button" role="menuitem" onClick={() => startCreate('layout')}>New drawing</button>
-            <button type="button" role="menuitem" onClick={() => startCreate('project')}>New project</button>
-            <button type="button" role="menuitem" onClick={startImport}>Import files…</button>
+            <button type="button" role="menuitem" onClick={() => startCreate('model')}>{tr('New model')}</button>
+            <button type="button" role="menuitem" onClick={() => startCreate('layout')}>{tr('New drawing')}</button>
+            <button type="button" role="menuitem" onClick={() => startCreate('project')}>{tr('New project')}</button>
+            <button type="button" role="menuitem" onClick={startImport}>{tr('Import files…')}</button>
           </div> : null}
         </div>
         <nav>
           {onCommons && <button type="button" onClick={onCommons}>Commons</button>}
-          <button type="button" aria-current={scope === '' ? 'page' : undefined} onClick={() => choose('')}><Icon name="account" /> Owned by me</button>
-          <button type="button" aria-current={recent ? 'page' : undefined} onClick={() => choose('@recent')}><LuClock3 /> Recently opened</button>
-          {api?.listTrash ? <button type="button" aria-current={inTrash ? 'page' : undefined} onClick={() => choose('@trash')}><LuTrash2 /> Trash</button> : null}
+          <button type="button" aria-current={scope === '' ? 'page' : undefined} onClick={() => choose('')}><Icon name="account" /> {tr('Owned by me')}</button>
+          <button type="button" aria-current={recent ? 'page' : undefined} onClick={() => choose('@recent')}><LuClock3 /> {tr('Recently opened')}</button>
+          {api?.listTrash ? <button type="button" aria-current={inTrash ? 'page' : undefined} onClick={() => choose('@trash')}><LuTrash2 /> {tr('Trash')}</button> : null}
         </nav>
-        <div className="pf-home-project-heading"><span>PROJECTS</span><button type="button" aria-label="New project" disabled={!api || busy} onClick={() => startCreate('project')}><LuPlus /></button></div>
-        <nav className="pf-home-project-nav" aria-label="Projects">{projects.map(project => <button key={project.id} type="button" aria-current={scope === project.id ? 'page' : undefined} onClick={() => choose(project.id)}><LuFolder /><span>{project.name}</span></button>)}</nav>
-        <div className="pf-home-private"><LuShieldCheck /><div><strong>Your private workspace</strong><p>Only you can access your files.</p></div></div>
+        <div className="pf-home-project-heading"><span>{tr('PROJECTS')}</span><button type="button" aria-label={tr('New project')} disabled={!api || busy} onClick={() => startCreate('project')}><LuPlus /></button></div>
+        <nav className="pf-home-project-nav" aria-label={tr('Projects')}>{projects.map(project => <button key={project.id} type="button" aria-current={scope === project.id ? 'page' : undefined} onClick={() => choose(project.id)}><LuFolder /><span>{project.name}</span></button>)}</nav>
+        <div className="pf-home-private"><LuShieldCheck /><div><strong>{tr('Your private workspace')}</strong><p>{tr('Only you can access your files.')}</p></div></div>
       </aside>
-      <main className="pf-home-main" aria-label="Cloud document library" aria-busy={busy}>
-        <div className="pf-home-title"><div><p className="pf-home-eyebrow">YOUR WORKSPACE</p><h1>{title}</h1></div>
+      <main className="pf-home-main" aria-label={tr('Cloud document library')} aria-busy={busy}>
+        <div className="pf-home-title"><div><p className="pf-home-eyebrow">{tr('YOUR WORKSPACE')}</p><h1>{title}</h1></div>
           <div className="pf-home-title-actions">
             {project && api?.rename ? <>
-              <button type="button" disabled={busy} onClick={() => startRename('project', project.id, project.name)}><LuPencil /> Rename project</button>
-              <button type="button" disabled={busy} onClick={() => trashItem('project', project.id)}><LuTrash2 /> Move project to Trash</button>
+              <button type="button" disabled={busy} onClick={() => startRename('project', project.id, project.name)}><LuPencil /> {tr('Rename project')}</button>
+              <button type="button" disabled={busy} onClick={() => trashItem('project', project.id)}><LuTrash2 /> {tr('Move project to Trash')}</button>
             </> : null}
-            <button type="button" className="pf-home-refresh" disabled={!api || busy} onClick={() => { setError(null); setRefresh(value => value + 1); }}><LuRefreshCw /> Refresh</button>
+            <button type="button" className="pf-home-refresh" disabled={!api || busy} onClick={() => { setError(null); setRefresh(value => value + 1); }}><LuRefreshCw /> {tr('Refresh')}</button>
           </div></div>
         {localSession && ownerId && onLocalOpened && <LocalWorkspaces ownerId={ownerId} session={localSession} onOpened={onLocalOpened} />}
-        {!api ? <p className="pf-home-error" role="alert">Cloud storage is unavailable for this installation. Please contact the administrator.</p> : null}
-        {error ? <p className="pf-home-error" role="alert">{error} <button type="button" onClick={() => { setError(null); setRefresh(value => value + 1); }}>Try again</button></p> : null}
-        {creating ? <form className="pf-home-new" onSubmit={submit} aria-label={creating === 'project' ? 'Create project' : 'Create document'}>
-          <div><h2>{creating === 'project' ? 'New project' : creating === 'model' ? 'New model' : 'New drawing'}</h2><p>{creating === 'project' ? 'Keep related documents together.' : 'Your work stays on this device until you save a private cloud version.'}</p></div>
-          <label>{creating === 'project' ? 'Project name' : 'Document name'}<input ref={nameInput} value={name} maxLength={creating === 'project' ? 100 : 200} disabled={busy} onChange={event => setName(event.target.value)} required /></label>
-          {creating !== 'project' ? <label>Project<select value={destination} disabled={busy} onChange={event => { setDestination(event.target.value); setDestinationFolder(null); }}><option value="">Documents</option>{projects.filter(project => project.name.toLowerCase() !== 'documents').map(project => <option value={project.id} key={project.id}>{project.name}</option>)}</select></label> : null}
-          {creating !== 'project' ? <label>Folder<select value={destinationFolder ?? ''} disabled={busy} onChange={event => setDestinationFolder(event.target.value || null)}><option value="">Project root</option>{destinationTree.map(item => <option value={item.folder.id} key={item.folder.id}>{`${'\u00a0\u00a0'.repeat(item.depth)}${item.folder.name}`}</option>)}</select></label> : null}
-          <div className="pf-home-new-actions"><button type="button" disabled={busy} onClick={() => setCreating(null)}>Cancel</button><button type="submit" className="pf-home-primary" disabled={busy || !name.trim()}>{busy ? 'Creating…' : creating === 'project' ? 'Create project' : 'Create document'}</button></div>
+        {!api ? <p className="pf-home-error" role="alert">{tr('Cloud storage is unavailable for this installation. Please contact the administrator.')}</p> : null}
+        {error ? <p className="pf-home-error" role="alert">{error} <button type="button" onClick={() => { setError(null); setRefresh(value => value + 1); }}>{tr('Try again')}</button></p> : null}
+        {creating ? <form className="pf-home-new" onSubmit={submit} aria-label={creating === 'project' ? tr('Create project') : tr('Create document')}>
+          <div><h2>{creating === 'project' ? tr('New project') : creating === 'model' ? tr('New model') : tr('New drawing')}</h2><p>{creating === 'project' ? tr('Keep related documents together.') : tr('Your work stays on this device until you save a private cloud version.')}</p></div>
+          <label>{creating === 'project' ? tr('Project name') : tr('Document name')}<input ref={nameInput} value={name} maxLength={creating === 'project' ? 100 : 200} disabled={busy} onChange={event => setName(event.target.value)} required /></label>
+          {creating !== 'project' ? <label>{tr('Project')}<select value={destination} disabled={busy} onChange={event => { setDestination(event.target.value); setDestinationFolder(null); }}><option value="">{tr('Documents')}</option>{projects.filter(project => project.name.toLowerCase() !== 'documents').map(project => <option value={project.id} key={project.id}>{project.name}</option>)}</select></label> : null}
+          {creating !== 'project' ? <label>{tr('Folder')}<select value={destinationFolder ?? ''} disabled={busy} onChange={event => setDestinationFolder(event.target.value || null)}><option value="">{tr('Project root')}</option>{destinationTree.map(item => <option value={item.folder.id} key={item.folder.id}>{`${'\u00a0\u00a0'.repeat(item.depth)}${item.folder.name}`}</option>)}</select></label> : null}
+          <div className="pf-home-new-actions"><button type="button" disabled={busy} onClick={() => setCreating(null)}>{tr('Cancel')}</button><button type="submit" className="pf-home-primary" disabled={busy || !name.trim()}>{busy ? tr('Creating…') : creating === 'project' ? tr('Create project') : tr('Create document')}</button></div>
         </form> : null}
-        {renaming ? <form className="pf-home-inline-form" aria-label="Rename" onSubmit={submitRename}>
-          <label>New name <input aria-label="New name" value={renaming.name} maxLength={renaming.kind === 'document' ? 200 : 100} disabled={busy} autoFocus onChange={event => setRenaming({ ...renaming, name: event.target.value })} /></label>
-          <button type="submit" className="pf-home-primary" disabled={busy || !renaming.name.trim()}>Rename</button>
-          <button type="button" disabled={busy} onClick={() => setRenaming(null)}>Cancel</button></form> : null}
-        {moving ? <form className="pf-home-inline-form" aria-label="Move" onSubmit={submitMove}>
-          {moving.kind === 'document' ? <label>Project <select aria-label="Destination project" value={moving.project} disabled={busy} onChange={event => setMoving({ ...moving, project: event.target.value, folder: null })}>{projects.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label> : null}
-          <label>Folder <select aria-label="Destination folder" value={moving.folder ?? ''} disabled={busy} onChange={event => setMoving({ ...moving, folder: event.target.value || null })}><option value="">Project root</option>{moveTree.map(item => <option value={item.folder.id} key={item.folder.id}>{`${'  '.repeat(item.depth)}${item.folder.name}`}</option>)}</select></label>
-          <button type="submit" className="pf-home-primary" disabled={busy}>Move</button>
-          <button type="button" disabled={busy} onClick={() => setMoving(null)}>Cancel</button></form> : null}
-        {!creating && !search && !recent && !scope ? <section className="pf-home-welcome" aria-label="Welcome to PushForm">
-          <div><p className="pf-home-eyebrow">A PLACE FOR YOUR IDEAS</p><h2>Welcome to PushForm</h2><p>Start with a model. Bring it together in a drawing.<br />Changes save on this device. Save a version to keep a cloud checkpoint.</p></div>
-          <button type="button" className="pf-home-start" aria-label="Create a model" disabled={!api || busy} onClick={() => startCreate('model')}><span className="pf-home-start-icon"><Icon name="document-model" size={42} /></span><span><strong>Create a model</strong><small>Shape your next idea in 3D</small></span><LuArrowRight /></button>
-          <button type="button" className="pf-home-start" aria-label="Create a drawing" disabled={!api || busy} onClick={() => startCreate('layout')}><span className="pf-home-start-icon is-layout"><Icon name="document-layout" size={42} /></span><span><strong>Create a drawing</strong><small>Plan, document and present</small></span><LuArrowRight /></button>
-          <button type="button" className="pf-home-start" aria-label="Import files" disabled={!api || busy} onClick={startImport}><span className="pf-home-start-icon is-import"><LuFolderInput size={38} /></span><span><strong>Import files</strong><small>SketchUp models and LayOut drawings</small></span><LuArrowRight /></button>
+        {renaming ? <form className="pf-home-inline-form" aria-label={tr('Rename')} onSubmit={submitRename}>
+          <label>{tr('New name')} <input aria-label={tr('New name')} value={renaming.name} maxLength={renaming.kind === 'document' ? 200 : 100} disabled={busy} autoFocus onChange={event => setRenaming({ ...renaming, name: event.target.value })} /></label>
+          <button type="submit" className="pf-home-primary" disabled={busy || !renaming.name.trim()}>{tr('Rename')}</button>
+          <button type="button" disabled={busy} onClick={() => setRenaming(null)}>{tr('Cancel')}</button></form> : null}
+        {moving ? <form className="pf-home-inline-form" aria-label={tr('Move')} onSubmit={submitMove}>
+          {moving.kind === 'document' ? <label>{tr('Project')} <select aria-label={tr('Destination project')} value={moving.project} disabled={busy} onChange={event => setMoving({ ...moving, project: event.target.value, folder: null })}>{projects.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label> : null}
+          <label>{tr('Folder')} <select aria-label={tr('Destination folder')} value={moving.folder ?? ''} disabled={busy} onChange={event => setMoving({ ...moving, folder: event.target.value || null })}><option value="">{tr('Project root')}</option>{moveTree.map(item => <option value={item.folder.id} key={item.folder.id}>{`${'  '.repeat(item.depth)}${item.folder.name}`}</option>)}</select></label>
+          <button type="submit" className="pf-home-primary" disabled={busy}>{tr('Move')}</button>
+          <button type="button" disabled={busy} onClick={() => setMoving(null)}>{tr('Cancel')}</button></form> : null}
+        {!creating && !search && !recent && !scope ? <section className="pf-home-welcome" aria-label={tr('Welcome to PushForm')}>
+          <div><p className="pf-home-eyebrow">{tr('A PLACE FOR YOUR IDEAS')}</p><h2>{tr('Welcome to PushForm')}</h2><p>{tr('Start with a model. Bring it together in a drawing.')}<br />{tr('Changes save on this device. Save a version to keep a cloud checkpoint.')}</p></div>
+          <button type="button" className="pf-home-start" aria-label={tr('Create a model')} disabled={!api || busy} onClick={() => startCreate('model')}><span className="pf-home-start-icon"><Icon name="document-model" size={42} /></span><span><strong>{tr('Create a model')}</strong><small>{tr('Shape your next idea in 3D')}</small></span><LuArrowRight /></button>
+          <button type="button" className="pf-home-start" aria-label={tr('Create a drawing')} disabled={!api || busy} onClick={() => startCreate('layout')}><span className="pf-home-start-icon is-layout"><Icon name="document-layout" size={42} /></span><span><strong>{tr('Create a drawing')}</strong><small>{tr('Plan, document and present')}</small></span><LuArrowRight /></button>
+          <button type="button" className="pf-home-start" aria-label={tr('Import files')} disabled={!api || busy} onClick={startImport}><span className="pf-home-start-icon is-import"><LuFolderInput size={38} /></span><span><strong>{tr('Import files')}</strong><small>{tr('SketchUp models and LayOut drawings')}</small></span><LuArrowRight /></button>
         </section> : null}
-        {openTabs.length ? <section className="pf-home-open"><h2>Continue working</h2><div>{openTabs.map(tab => <button type="button" key={tab.id} aria-label={`Continue ${displayDocumentName(tab)}`} disabled={busy} onClick={() => onResume(tab)}><Icon name={tab.type === 'model' ? 'document-model' : tab.doc.state.settings.drawing ? 'document-drawing' : 'document-layout'} /><span>{displayDocumentName(tab)}</span><LuArrowRight /></button>)}</div></section> : null}
-        {!search && !scope && recents.length ? <section className="pf-home-recents"><h2><LuClock3 /> Last opened by me</h2><div>{recents.slice(0, 3).map(file => <button key={file.id} type="button" aria-label={`Open recent ${file.name}`} disabled={busy} onClick={() => open(file)}><span className={`pf-home-file-art ${file.is_template ? 'template' : file.kind}`}><Icon name={file.is_template ? 'document-template' : file.kind === 'model' ? 'document-model' : 'document-layout'} size={28} /></span><span>{file.name.replace(/\.(pf|pfl)$/i, '')}{file.is_template ? <small>Layout template</small> : null}</span></button>)}</div></section> : null}
-        <section className="pf-home-library" aria-label="Cloud files">
-          {project ? <nav className="pf-home-crumbs" aria-label="Folder path">
+        {openTabs.length ? <section className="pf-home-open"><h2>{tr('Continue working')}</h2><div>{openTabs.map(tab => <button type="button" key={tab.id} aria-label={`${tr('Continue')} ${displayDocumentName(tab)}`} disabled={busy} onClick={() => onResume(tab)}><Icon name={tab.type === 'model' ? 'document-model' : tab.doc.state.settings.drawing ? 'document-drawing' : 'document-layout'} /><span>{displayDocumentName(tab)}</span><LuArrowRight /></button>)}</div></section> : null}
+        {!search && !scope && recents.length ? <section className="pf-home-recents"><h2><LuClock3 /> {tr('Last opened by me')}</h2><div>{recents.slice(0, 3).map(file => <button key={file.id} type="button" aria-label={`${tr('Open recent')} ${file.name}`} disabled={busy} onClick={() => open(file)}><span className={`pf-home-file-art ${file.is_template ? 'template' : file.kind}`}><Icon name={file.is_template ? 'document-template' : file.kind === 'model' ? 'document-model' : 'document-layout'} size={28} /></span><span>{file.name.replace(/\.(pf|pfl)$/i, '')}{file.is_template ? <small>{tr('Layout template')}</small> : null}</span></button>)}</div></section> : null}
+        <section className="pf-home-library" aria-label={tr('Cloud files')}>
+          {project ? <nav className="pf-home-crumbs" aria-label={tr('Folder path')}>
             <button type="button" aria-current={!currentFolder ? 'page' : undefined} disabled={busy} onClick={() => choose(project.id)}>{project.name}</button>
             {crumbs.map(folder => <span key={folder.id}><LuChevronRight aria-hidden="true" /><button type="button" aria-current={folder.id === currentFolder ? 'page' : undefined} disabled={busy} onClick={() => choose(project.id, folder.id)}>{folder.name}</button></span>)}
-            {newFolder === null ? <button type="button" className="pf-home-new-folder" disabled={!api || busy} onClick={() => { setNewFolder(''); setError(null); }}><LuFolderPlus /> New folder</button>
-              : <form className="pf-home-new-folder-form" aria-label="New folder" onSubmit={createFolder}>
-                <input aria-label="Folder name" value={newFolder} maxLength={100} disabled={busy} autoFocus onChange={event => setNewFolder(event.target.value)} />
-                <button type="submit" className="pf-home-primary" disabled={busy || !newFolder.trim()}>Create</button>
-                <button type="button" disabled={busy} onClick={() => setNewFolder(null)}>Cancel</button></form>}
+            {newFolder === null ? <button type="button" className="pf-home-new-folder" disabled={!api || busy} onClick={() => { setNewFolder(''); setError(null); }}><LuFolderPlus /> {tr('New folder')}</button>
+              : <form className="pf-home-new-folder-form" aria-label={tr('New folder')} onSubmit={createFolder}>
+                <input aria-label={tr('Folder name')} value={newFolder} maxLength={100} disabled={busy} autoFocus onChange={event => setNewFolder(event.target.value)} />
+                <button type="submit" className="pf-home-primary" disabled={busy || !newFolder.trim()}>{tr('Create')}</button>
+                <button type="button" disabled={busy} onClick={() => setNewFolder(null)}>{tr('Cancel')}</button></form>}
           </nav> : null}
-          <div className="pf-home-list-heading"><h2>{recent ? 'Recently opened in this browser' : inTrash ? 'In the Trash' : 'Documents'}</h2>{!inTrash ? <div className="pf-home-view" aria-label="File view"><button type="button" aria-label="List view" aria-pressed={view === 'list'} onClick={() => setView('list')}><LuList /></button><button type="button" aria-label="Grid view" aria-pressed={view === 'grid'} onClick={() => setView('grid')}><LuGrid2X2 /></button></div> : null}</div>
-          {inTrash ? (trashItems?.key !== String(refresh) ? <p className="pf-home-empty" role="status">Loading the Trash…</p> : trashItems.items.length ?
-            <div className="pf-home-table-wrap"><table><thead><tr><th>Name</th><th>Was in</th><th>Trashed</th><th>Deleted after</th><th></th></tr></thead><tbody>{trashItems.items.map(item => <tr key={`${item.kind}:${item.id}`}>
-              <td><span className={`pf-home-file-art ${item.kind === 'document' ? (item.is_template ? 'template' : item.document_kind ?? 'model') : 'folder'}`}>{item.kind === 'document' ? <Icon name={item.is_template ? 'document-template' : item.document_kind === 'layout' ? 'document-layout' : 'document-model'} size={24} /> : <LuFolder size={22} />}</span><span><strong>{itemName(item.kind, item.name)}</strong><small>{item.kind === 'project' ? 'Project' : item.kind === 'folder' ? 'Folder' : item.is_template ? 'Layout template' : item.document_kind === 'layout' ? 'Drawing' : '3D model'}</small></span></td>
+          <div className="pf-home-list-heading"><h2>{recent ? tr('Recently opened in this browser') : inTrash ? tr('In the Trash') : tr('Documents')}</h2>{!inTrash ? <div className="pf-home-view" aria-label={tr('File view')}><button type="button" aria-label={tr('List view')} aria-pressed={view === 'list'} onClick={() => setView('list')}><LuList /></button><button type="button" aria-label={tr('Grid view')} aria-pressed={view === 'grid'} onClick={() => setView('grid')}><LuGrid2X2 /></button></div> : null}</div>
+          {inTrash ? (trashItems?.key !== String(refresh) ? <p className="pf-home-empty" role="status">{tr('Loading the Trash…')}</p> : trashItems.items.length ?
+            <div className="pf-home-table-wrap"><table><thead><tr><th>{tr('Name')}</th><th>{tr('Was in')}</th><th>{tr('Trashed')}</th><th>{tr('Deleted after')}</th><th></th></tr></thead><tbody>{trashItems.items.map(item => <tr key={`${item.kind}:${item.id}`}>
+              <td><span className={`pf-home-file-art ${item.kind === 'document' ? (item.is_template ? 'template' : item.document_kind ?? 'model') : 'folder'}`}>{item.kind === 'document' ? <Icon name={item.is_template ? 'document-template' : item.document_kind === 'layout' ? 'document-layout' : 'document-model'} size={24} /> : <LuFolder size={22} />}</span><span><strong>{itemName(item.kind, item.name)}</strong><small>{item.kind === 'project' ? tr('Project') : item.kind === 'folder' ? tr('Folder') : item.is_template ? tr('Layout template') : item.document_kind === 'layout' ? tr('Drawing') : tr('3D model')}</small></span></td>
               <td>{item.kind === 'project' ? '—' : item.project_name}</td><td>{date(item.trashed_at)}</td><td>{date(item.purge_after)}</td>
-              <td>{confirmDelete === item.id ? <span className="pf-home-inline-form"><span>Delete permanently? This cannot be undone.</span><button type="button" className="pf-home-danger" aria-label={`Confirm deleting ${itemName(item.kind, item.name)}`} disabled={busy} onClick={() => deleteItem(item)}>Delete</button><button type="button" disabled={busy} onClick={() => setConfirmDelete(null)}>Cancel</button></span>
-                : <span className="pf-home-inline-form"><button type="button" aria-label={`Restore ${itemName(item.kind, item.name)}`} disabled={busy} onClick={() => restoreItem(item)}><LuUndo2 /> Restore</button><button type="button" className="pf-home-danger" aria-label={`Delete ${itemName(item.kind, item.name)} permanently`} disabled={busy} onClick={() => setConfirmDelete(item.id)}>Delete permanently</button></span>}</td>
+              <td>{confirmDelete === item.id ? <span className="pf-home-inline-form"><span>{tr('Delete permanently? This cannot be undone.')}</span><button type="button" className="pf-home-danger" aria-label={`${tr('Confirm deleting')} ${itemName(item.kind, item.name)}`} disabled={busy} onClick={() => deleteItem(item)}>{tr('Delete')}</button><button type="button" disabled={busy} onClick={() => setConfirmDelete(null)}>{tr('Cancel')}</button></span>
+                : <span className="pf-home-inline-form"><button type="button" aria-label={`${tr('Restore')} ${itemName(item.kind, item.name)}`} disabled={busy} onClick={() => restoreItem(item)}><LuUndo2 /> {tr('Restore')}</button><button type="button" className="pf-home-danger" aria-label={tr('Delete {name} permanently').replace('{name}', () => itemName(item.kind, item.name))} disabled={busy} onClick={() => setConfirmDelete(item.id)}>{tr('Delete permanently')}</button></span>}</td>
             </tr>)}</tbody></table></div>
-            : <div className="pf-home-empty"><LuTrash2 size={36} /><h3>The Trash is empty</h3><p>Items you move to the Trash stay here for 30 days, then they are deleted.</p></div>)
-          : loading ? <p className="pf-home-empty" role="status">Loading your documents…</p> : files.length || subfolders.length ? view === 'list' ?
-            <div className="pf-home-table-wrap"><table><thead><tr><th>Name</th><th>Modified</th><th>Project</th><th>Owned by</th><th></th></tr></thead><tbody>{subfolders.map(folder => <tr key={folder.id}>
-              <td><button type="button" aria-label={`Open folder ${folder.name}`} disabled={busy} onClick={() => choose(project!.id, folder.id)}><span className="pf-home-file-art folder"><LuFolder size={22} /></span><span><strong>{folder.name}</strong><small>Folder</small></span></button></td>
+            : <div className="pf-home-empty"><LuTrash2 size={36} /><h3>{tr('The Trash is empty')}</h3><p>{tr('Items you move to the Trash stay here for 30 days, then they are deleted.')}</p></div>)
+          : loading ? <p className="pf-home-empty" role="status">{tr('Loading your documents…')}</p> : files.length || subfolders.length ? view === 'list' ?
+            <div className="pf-home-table-wrap"><table><thead><tr><th>{tr('Name')}</th><th>{tr('Modified')}</th><th>{tr('Project')}</th><th>{tr('Owned by')}</th><th></th></tr></thead><tbody>{subfolders.map(folder => <tr key={folder.id}>
+              <td><button type="button" aria-label={`${tr('Open folder')} ${folder.name}`} disabled={busy} onClick={() => choose(project!.id, folder.id)}><span className="pf-home-file-art folder"><LuFolder size={22} /></span><span><strong>{folder.name}</strong><small>{tr('Folder')}</small></span></button></td>
               <td>—</td><td>{project!.name}</td><td>me</td><td>{actions('folder', folder.id, folder.name, folder.project_id, folder.parent_id)}</td>
             </tr>)}{files.map(file => <tr key={file.id}>
-              <td><button type="button" aria-label={`Open ${file.name}`} disabled={busy} onClick={() => open(file)}><span className={`pf-home-file-art ${file.is_template ? 'template' : file.kind}`}><Icon name={file.is_template ? 'document-template' : file.kind === 'model' ? 'document-model' : 'document-layout'} size={24} /></span><span><strong>{file.name.replace(/\.(pf|pfl)$/i, '')}</strong><small>{file.is_template ? 'Layout template' : file.kind === 'model' ? '3D model' : 'Drawing'} · Revision {file.revision_number}</small></span></button></td>
+              <td><button type="button" aria-label={`${tr('Open')} ${file.name}`} disabled={busy} onClick={() => open(file)}><span className={`pf-home-file-art ${file.is_template ? 'template' : file.kind}`}><Icon name={file.is_template ? 'document-template' : file.kind === 'model' ? 'document-model' : 'document-layout'} size={24} /></span><span><strong>{file.name.replace(/\.(pf|pfl)$/i, '')}</strong><small>{file.is_template ? tr('Layout template') : file.kind === 'model' ? tr('3D model') : tr('Drawing')} · {tr('Revision')} {file.revision_number}</small></span></button></td>
               <td>{date(file.updated_at)}</td><td>{projects.find(project => project.id === file.project_id)?.name ?? '—'}</td><td>me</td><td>{actions('document', file.id, file.name, file.project_id, file.folder_id)}</td>
-            </tr>)}</tbody></table></div> : <div className="pf-home-grid">{subfolders.map(folder => <div key={folder.id}><button type="button" aria-label={`Open folder ${folder.name}`} disabled={busy} onClick={() => choose(project!.id, folder.id)}><span className="pf-home-file-art folder"><LuFolder size={44} /></span><strong>{folder.name}</strong><small>Folder</small></button>{actions('folder', folder.id, folder.name, folder.project_id, folder.parent_id)}</div>)}{files.map(file => <div key={file.id}><button type="button" aria-label={`Open ${file.name}`} disabled={busy} onClick={() => open(file)}><span className={`pf-home-file-art ${file.is_template ? 'template' : file.kind}`}>{thumbnail(file.id)
+            </tr>)}</tbody></table></div> : <div className="pf-home-grid">{subfolders.map(folder => <div key={folder.id}><button type="button" aria-label={`${tr('Open folder')} ${folder.name}`} disabled={busy} onClick={() => choose(project!.id, folder.id)}><span className="pf-home-file-art folder"><LuFolder size={44} /></span><strong>{folder.name}</strong><small>{tr('Folder')}</small></button>{actions('folder', folder.id, folder.name, folder.project_id, folder.parent_id)}</div>)}{files.map(file => <div key={file.id}><button type="button" aria-label={`${tr('Open')} ${file.name}`} disabled={busy} onClick={() => open(file)}><span className={`pf-home-file-art ${file.is_template ? 'template' : file.kind}`}>{thumbnail(file.id)
               ? <img className="pf-home-thumbnail" src={thumbnail(file.id)} alt="" crossOrigin="anonymous" />
-              : <Icon name={file.is_template ? 'document-template' : file.kind === 'model' ? 'document-model' : 'document-layout'} size={48} />}</span><strong>{file.name.replace(/\.(pf|pfl)$/i, '')}</strong><small>{file.is_template ? 'Layout template' : file.kind === 'model' ? '3D model' : 'Drawing'} · Revision {file.revision_number}</small></button>{actions('document', file.id, file.name, file.project_id, file.folder_id)}</div>)}</div>
-            : <div className="pf-home-empty"><LuFolder size={36} /><h3>{search ? 'No matching documents' : recent ? 'Nothing opened yet' : currentFolder ? 'This folder is empty' : 'Room for your next idea'}</h3><p>{search ? 'Try another name or choose a different project.' : recent ? 'Documents you open will appear here.' : currentFolder ? 'Create a document here or import files into this folder.' : 'Create a model or drawing to get started.'}</p></div>}
-          {!recent && !inTrash ? <footer className="pf-home-pagination"><span>Private to your account</span><button type="button" disabled={busy || loading || page === 0} onClick={() => setPage(value => value - 1)}>Previous</button><span>Page {page + 1}</span><button type="button" disabled={busy || loading || files.length < CLOUD_PAGE_SIZE} onClick={() => setPage(value => value + 1)}>Next</button></footer> : null}
+              : <Icon name={file.is_template ? 'document-template' : file.kind === 'model' ? 'document-model' : 'document-layout'} size={48} />}</span><strong>{file.name.replace(/\.(pf|pfl)$/i, '')}</strong><small>{file.is_template ? tr('Layout template') : file.kind === 'model' ? tr('3D model') : tr('Drawing')} · {tr('Revision')} {file.revision_number}</small></button>{actions('document', file.id, file.name, file.project_id, file.folder_id)}</div>)}</div>
+            : <div className="pf-home-empty"><LuFolder size={36} /><h3>{search ? tr('No matching documents') : recent ? tr('Nothing opened yet') : currentFolder ? tr('This folder is empty') : tr('Room for your next idea')}</h3><p>{search ? tr('Try another name or choose a different project.') : recent ? tr('Documents you open will appear here.') : currentFolder ? tr('Create a document here or import files into this folder.') : tr('Create a model or drawing to get started.')}</p></div>}
+          {!recent && !inTrash ? <footer className="pf-home-pagination"><span>{tr('Private to your account')}</span><button type="button" disabled={busy || loading || page === 0} onClick={() => setPage(value => value - 1)}>{tr('Previous')}</button><span>{tr('Page')} {page + 1}</span><button type="button" disabled={busy || loading || files.length < CLOUD_PAGE_SIZE} onClick={() => setPage(value => value + 1)}>{tr('Next')}</button></footer> : null}
         </section>
       </main>
     </div>

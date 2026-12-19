@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 import type { SceneFlags } from '@pushform/model';
@@ -31,6 +32,7 @@ const FLAG_LABELS: readonly (readonly [keyof SceneFlags, string])[] = [
  * Thumbnails are captured from the viewport and kept in the UI store (not in the document).
  */
 export function ScenesPanel(): JSX.Element {
+  const tr = useTranslate();
   const app = useApp();
   const state = useDocumentState();
   const runtime = useSceneRuntime();
@@ -104,21 +106,21 @@ export function ScenesPanel(): JSX.Element {
   return (
     <div className="pf-outliner pf-scenes">
       <div className="pf-outliner-head">
-        <button type="button" className="pf-iconbtn" aria-label="Add Scene" title="Add Scene" onClick={add}>
+        <button type="button" className="pf-iconbtn" aria-label={tr('Add Scene')} title={tr('Add Scene')} onClick={add}>
           <Icon name="plus" size={16} />
         </button>
-        <button type="button" className="pf-iconbtn" aria-label="Update Scene" title="Update Scene" disabled={!scene} onClick={update}>
+        <button type="button" className="pf-iconbtn" aria-label={tr('Update Scene')} title={tr('Update Scene')} disabled={!scene} onClick={update}>
           <MdOutlineUpdate size={16} aria-hidden />
         </button>
-        <button type="button" className="pf-iconbtn" aria-label="Remove Scene" title="Remove Scene" disabled={!scene} onClick={remove}>
+        <button type="button" className="pf-iconbtn" aria-label={tr('Remove Scene')} title={tr('Remove Scene')} disabled={!scene} onClick={remove}>
           <Icon name="minus" size={16} />
         </button>
         <button
           type="button"
           className={`pf-iconbtn${details ? ' is-active' : ''}`}
-          aria-label="Show Details"
+          aria-label={tr('Show Details')}
           aria-pressed={details}
-          title="Show Details"
+          title={tr('Show Details')}
           onClick={() => setDetails((v) => !v)}
         >
           <Icon name="info" size={16} />
@@ -144,8 +146,8 @@ export function ScenesPanel(): JSX.Element {
           {runtime.playing ? <IoStopOutline size={16} aria-hidden /> : <IoPlayOutline size={16} aria-hidden />}
         </button>
       </div>
-      <input className="pf-outliner-filter" placeholder="Search" aria-label="Search scenes" value={search} onChange={(e) => setSearch(e.target.value)} />
-      <div className={`pf-outliner-tree pf-scene-list${thumbs ? ' is-thumbs' : ''}`} role="listbox" aria-label="Scenes">
+      <input className="pf-outliner-filter" placeholder={tr('Search')} aria-label={tr('Search scenes')} value={search} onChange={(e) => setSearch(e.target.value)} />
+      <div className={`pf-outliner-tree pf-scene-list${thumbs ? ' is-thumbs' : ''}`} role="listbox" aria-label={tr('Scenes')}>
         {shown.length === 0 ? (
           <div className="pf-outliner-empty">{scenes.length ? 'No scenes match.' : 'No scenes. Click + to save the current view.'}</div>
         ) : (
@@ -167,7 +169,7 @@ export function ScenesPanel(): JSX.Element {
                 <span
                   className="pf-scene-grip"
                   aria-hidden="true"
-                  title="Drag to reorder"
+                  title={tr('Drag to reorder')}
                   onPointerDown={(e) => {
                     if (e.button !== 0) return;
                     e.preventDefault();
@@ -211,7 +213,7 @@ export function ScenesPanel(): JSX.Element {
                   )
                 ) : null}
                 <span className="pf-scene-name">{s.name}</span>
-                {s.includeInAnimation === false ? <span className="pf-tag-count" title="Not in animation">—</span> : null}
+                {s.includeInAnimation === false ? <span className="pf-tag-count" title={tr('Not in animation')}>—</span> : null}
               </div>
             );
           })
@@ -220,19 +222,19 @@ export function ScenesPanel(): JSX.Element {
       {details && scene ? (
         <div className="pf-form pf-scene-details">
           <div className="pf-form-row">
-            <span className="pf-form-label">Name</span>
+            <span className="pf-form-label">{tr('Name')}</span>
             <input
               className="pf-form-input"
-              aria-label="Scene name"
+              aria-label={tr('Scene name')}
               value={scene.name}
               onChange={(e) => run('scene.rename', { id: scene.id, name: e.target.value || scene.name })}
             />
           </div>
           <div className="pf-form-row">
-            <span className="pf-form-label">Description</span>
+            <span className="pf-form-label">{tr('Description')}</span>
             <textarea
               className="pf-form-textarea"
-              aria-label="Scene description"
+              aria-label={tr('Scene description')}
               value={scene.description}
               onChange={(e) => run('scene.rename', { id: scene.id, name: scene.name, description: e.target.value })}
             />
@@ -245,7 +247,7 @@ export function ScenesPanel(): JSX.Element {
             />
             Include in Animation
           </label>
-          <div className="pf-form-section">Properties to save</div>
+          <div className="pf-form-section">{tr('Properties to save')}</div>
           {FLAG_LABELS.map(([key, label]) => (
             <label key={key} className="pf-form-check">
               <input

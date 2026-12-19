@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useRef, useState, type JSX } from 'react';
 import { createPortal } from 'react-dom';
 import { formatLength, type UnitSettings } from '@pushform/core';
@@ -15,6 +16,7 @@ export function MeshImportDialog({ fileName, kind, extent, initial, units, onCan
   fileName: string; kind: MeshFormatKind; extent: MeshExtent | null; initial: MeshImportOptions; units: UnitSettings;
   onCancel: () => void; onImport: (options: MeshImportOptions) => void;
 }): JSX.Element {
+  const tr = useTranslate();
   const [unit, setUnit] = useState<MeshUnit>(initial.unit);
   const asksUp = MESH_FORMATS_WITH_UP_AXIS.includes(kind);
   const [up, setUp] = useState<'z' | 'y'>(asksUp ? initial.up : 'z');
@@ -50,17 +52,17 @@ export function MeshImportDialog({ fileName, kind, extent, initial, units, onCan
   }
   return createPortal(<div className="pf-modal-backdrop">
     <div ref={dialog} className="pf-modal pf-mesh-import-dialog" role="dialog" aria-modal="true" aria-labelledby="mesh-import-title" aria-describedby="mesh-import-size">
-      <h2 id="mesh-import-title">Import {LABELS[kind]}</h2>
+      <h2 id="mesh-import-title">{tr('Import')} {LABELS[kind]}</h2>
       <p className="pf-options-hint">{fileName} does not record its units{asksUp ? ' or which axis is up' : ''}.</p>
       <label>Units<select value={unit} onChange={event => setUnit(event.target.value as MeshUnit)}>
-        {MESH_UNITS.map(item => <option key={item.unit} value={item.unit}>{item.label}</option>)}
+        {MESH_UNITS.map(item => <option key={item.unit} value={item.unit}>{tr(item.label)}</option>)}
       </select></label>
       {asksUp ? <fieldset><legend>Up axis</legend>
         <label><input type="radio" name="mesh-up" checked={up === 'z'} onChange={() => setUp('z')} />Z up</label>
         <label><input type="radio" name="mesh-up" checked={up === 'y'} onChange={() => setUp('y')} />Y up</label>
       </fieldset> : null}
       <p id="mesh-import-size" role="status">{size}</p>
-      <div className="pf-modal-actions"><button type="button" onClick={onCancel}>Cancel</button><button type="button" onClick={() => onImport({ unit, up })}>Import</button></div>
+      <div className="pf-modal-actions"><button type="button" onClick={onCancel}>{tr('Cancel')}</button><button type="button" onClick={() => onImport({ unit, up })}>{tr('Import')}</button></div>
     </div>
   </div>, document.body);
 }

@@ -3708,3 +3708,15 @@ h4.pf-xui-text { font-size: 12px; }
 .pf-agent-connect-field { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; color: var(--pf-text-muted); }
 .pf-app[inert] .pf-agent-connect-panel { visibility: hidden; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .pf-agent-connect.is-connecting .pf-agent-connect-dot { animation: none; } }
+
+.pf-language {
+  font-family: inherit; font-size: 13px; font-weight: 500;
+  color: inherit;
+  background: var(--pf-surface);
+  border: 1px solid var(--pf-border);
+  border-radius: 6px;
+  padding: 4px 6px;
+  cursor: pointer;
+  flex: none;
+}
+.pf-signin-brand .pf-language { margin-left: auto; }

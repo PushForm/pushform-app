@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { JSX, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, Ref } from 'react';
 import { ToolButton } from './ToolButton';
@@ -17,9 +18,10 @@ export function SideRail({ items, active, onToggle }: {
   active: string | null;
   onToggle: (id: string) => void;
 }): JSX.Element {
-  return <nav className="pf-side-rail" aria-label="Left menu bar" data-orientation="vertical">
+  const tr = useTranslate();
+  return <nav className="pf-side-rail" aria-label={tr('Left menu bar')} data-orientation="vertical">
     {items.map(item => <ToolButton key={item.id} data-guidance-id={`sidebar:${item.id}`} ref={item.ref} type="button" className={`pf-toolbtn pf-side-rail-button${active === item.id ? ' is-active' : ''}`}
-      aria-label={item.label} title={item.label} aria-pressed={active === item.id} onClick={() => onToggle(item.id)}>{item.icon}</ToolButton>)}
+      aria-label={tr(item.label)} title={tr(item.label)} aria-pressed={active === item.id} onClick={() => onToggle(item.id)}>{item.icon}</ToolButton>)}
   </nav>;
 }
 
@@ -52,6 +54,7 @@ const windowCap = (): number => typeof window === 'undefined' ? SIDE_PANEL_MAX_W
  * mounted while hidden so its panels keep their state, and is resized from its right edge by pointer or arrow keys.
  */
 export function SideDock({ open, children }: { open: boolean; children: ReactNode }): JSX.Element {
+  const tr = useTranslate();
   const [width, setWidth] = useState(readSidePanelWidth);
   const [cap, setCap] = useState(windowCap);
   const drag = useRef<{ x: number; width: number; cleanup: () => void } | null>(null);
@@ -93,7 +96,7 @@ export function SideDock({ open, children }: { open: boolean; children: ReactNod
   };
   return <div className="pf-side-dock" hidden={!open} style={{ width: shown }}>
     <div className="pf-side-dock-content">{children}</div>
-    <div className="pf-side-dock-resize" role="separator" aria-orientation="vertical" aria-label="Resize side panel" tabIndex={0}
+    <div className="pf-side-dock-resize" role="separator" aria-orientation="vertical" aria-label={tr('Resize side panel')} tabIndex={0}
       aria-valuenow={shown} aria-valuemin={SIDE_PANEL_MIN_WIDTH} aria-valuemax={Math.min(SIDE_PANEL_MAX_WIDTH, cap)}
       onPointerDown={onPointerDown} onKeyDown={onKeyDown} />
   </div>;

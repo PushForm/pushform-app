@@ -412,7 +412,7 @@ it('opens Save As from the menu and command in both editors without redundant Ho
   fireEvent.click(screen.getByRole('button', { name: 'Main menu' }));
   for (const name of ['Home', 'Make a cloud copy…', 'Download a copy…']) expect(screen.queryByRole('menuitem', { name })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Main menu' }));
-  const search = screen.getByRole('combobox');
+  const search = screen.getByRole('combobox', { name: 'Search tools and commands' });
   fireEvent.focus(search);
   fireEvent.change(search, { target: { value: 'Save As' } });
   fireEvent.keyDown(search, { key: 'Enter' });

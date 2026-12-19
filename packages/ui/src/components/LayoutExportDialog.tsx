@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useRef, useState, type JSX } from 'react';
 import { createPortal } from 'react-dom';
 import { isTauri } from '@tauri-apps/api/core';
@@ -19,6 +20,7 @@ const hasSavePicker = (): boolean => !isTauri() && 'showSaveFilePicker' in windo
 export function LayoutExportDialog({ state, activePageId, documentName, paint, onClose }: {
   state: LayoutDocumentState; activePageId: number; documentName: string; paint: LayoutPagePainter; onClose: () => void;
 }): JSX.Element {
+  const tr = useTranslate();
   const [scope, setScope] = useState<'all' | 'current' | 'range'>('all');
   const [format, setFormat] = useState<LayoutImageFormat | 'svg' | 'dxf' | 'layout' | 'pdf' | 'pfl'>('png');
   const [range, setRange] = useState('1');
@@ -116,37 +118,37 @@ export function LayoutExportDialog({ state, activePageId, documentName, paint, o
     }
   };
   return createPortal(<div className="pf-layout-print-backdrop">
-    <div ref={dialog} className="pf-layout-print-dialog" role="dialog" aria-modal="true" aria-label="Export">
-      <h2>Export</h2>
-      {!entireDocument ? <fieldset disabled={busy}><legend>Pages</legend>
-        <label><input type="radio" name="image-export-pages" checked={scope === 'all'} onChange={() => setScope('all')} />All pages</label>
-        <label><input type="radio" name="image-export-pages" checked={scope === 'current'} onChange={() => setScope('current')} />Current page ({state.pages.get(activePageId)!.name})</label>
-        {format === 'pdf' ? <><label><input type="radio" name="image-export-pages" checked={scope === 'range'} onChange={() => setScope('range')} />Range</label><label>Page range <input aria-label="Page range" value={range} onChange={event => { setRange(event.target.value); setScope('range'); }} /></label></> : null}
+    <div ref={dialog} className="pf-layout-print-dialog" role="dialog" aria-modal="true" aria-label={tr('Export')}>
+      <h2>{tr('Export')}</h2>
+      {!entireDocument ? <fieldset disabled={busy}><legend>{tr('Pages')}</legend>
+        <label><input type="radio" name="image-export-pages" checked={scope === 'all'} onChange={() => setScope('all')} />{tr('All pages')}</label>
+        <label><input type="radio" name="image-export-pages" checked={scope === 'current'} onChange={() => setScope('current')} />{tr('Current page (')}{state.pages.get(activePageId)!.name})</label>
+        {format === 'pdf' ? <><label><input type="radio" name="image-export-pages" checked={scope === 'range'} onChange={() => setScope('range')} />{tr('Range')}</label><label>{tr('Page range')} <input aria-label={tr('Page range')} value={range} onChange={event => { setRange(event.target.value); setScope('range'); }} /></label></> : null}
       </fieldset> : null}
-      <label>Format <select aria-label="Format" value={format} disabled={busy} onChange={event => { setFormat(event.target.value as LayoutImageFormat | 'svg' | 'dxf' | 'layout' | 'pdf' | 'pfl'); if (event.target.value === 'pdf') setDpi(DEFAULT_LAYOUT_EXPORT_DPI); else if (event.target.value === 'svg') setDpi(DEFAULT_LAYOUT_EXPORT_DPI); else if (format === 'pdf' || format === 'svg') setDpi(150); else if (scope === 'range') setScope('all'); }}>
+      <label>{tr('Format')} <select aria-label={tr('Format')} value={format} disabled={busy} onChange={event => { setFormat(event.target.value as LayoutImageFormat | 'svg' | 'dxf' | 'layout' | 'pdf' | 'pfl'); if (event.target.value === 'pdf') setDpi(DEFAULT_LAYOUT_EXPORT_DPI); else if (event.target.value === 'svg') setDpi(DEFAULT_LAYOUT_EXPORT_DPI); else if (format === 'pdf' || format === 'svg') setDpi(150); else if (scope === 'range') setScope('all'); }}>
         <option value="pfl">PushForm Layout (.pfl)</option><option value="pdf">PDF</option><option value="layout">SketchUp LayOut (.layout)</option><option value="png">PNG</option><option value="jpeg">JPEG</option><option value="svg">SVG</option><option value="dxf">DXF</option>
       </select></label>
-      {native ? <p>Exports the entire document as an editable PushForm Layout file.</p> : format === 'layout' ? <p>Exports the entire document as an editable SketchUp LayOut file.</p> : format === 'pdf' ? <label>Quality <select aria-label="Quality" value={dpi} disabled={busy} onChange={event => setDpi(Number(event.target.value))}>
+      {native ? <p>Exports the entire document as an editable PushForm Layout file.</p> : format === 'layout' ? <p>Exports the entire document as an editable SketchUp LayOut file.</p> : format === 'pdf' ? <label>{tr('Quality')} <select aria-label={tr('Quality')} value={dpi} disabled={busy} onChange={event => setDpi(Number(event.target.value))}>
         {LAYOUT_EXPORT_QUALITIES.map(quality => <option key={quality.dpi} value={quality.dpi}>{quality.name} ({quality.dpi} dpi)</option>)}
-      </select></label> : !vector ? <label>Resolution <select aria-label="Resolution" value={dpi} disabled={busy} onChange={event => setDpi(Number(event.target.value))}>
+      </select></label> : !vector ? <label>{tr('Resolution')} <select aria-label={tr('Resolution')} value={dpi} disabled={busy} onChange={event => setDpi(Number(event.target.value))}>
         {LAYOUT_IMAGE_RESOLUTIONS.map(value => <option key={value} value={value}>{value} dpi</option>)}
-      </select></label> : <><label>Area <select aria-label="Area" value={area} disabled={busy} onChange={event => setArea(event.target.value as LayoutExportArea)}>
-        <option value="page">Full page</option><option value="drawing">Drawing only</option>
-      </select></label>{format === 'svg' ? <label>Quality <select aria-label="Quality" value={dpi} disabled={busy} onChange={event => setDpi(Number(event.target.value))}>
+      </select></label> : <><label>{tr('Area')} <select aria-label={tr('Area')} value={area} disabled={busy} onChange={event => setArea(event.target.value as LayoutExportArea)}>
+        <option value="page">{tr('Full page')}</option><option value="drawing">{tr('Drawing only')}</option>
+      </select></label>{format === 'svg' ? <label>{tr('Quality')} <select aria-label={tr('Quality')} value={dpi} disabled={busy} onChange={event => setDpi(Number(event.target.value))}>
         {LAYOUT_EXPORT_QUALITIES.map(quality => <option key={quality.dpi} value={quality.dpi}>{quality.name} ({quality.dpi} dpi)</option>)}
       </select></label> : null}</>}
       {format === 'pdf' ? <>
-        <label><input type="checkbox" aria-label="JPEG compression" checked={jpeg} disabled={busy} onChange={event => setJpeg(event.target.checked)} />JPEG compression</label>
-        {jpeg ? <label>Smaller file <input type="range" aria-label="JPEG quality" min="0.1" max="1" step="0.05" value={jpegQuality} disabled={busy} onChange={event => setJpegQuality(Number(event.target.value))} /> Better quality</label> : null}
-        {hasSavePicker() ? null : <label><input type="checkbox" aria-label="Show the PDF after export" checked={showAfter} disabled={busy} onChange={event => setShowAfter(event.target.checked)} />Show the PDF after export</label>}
+        <label><input type="checkbox" aria-label={tr('JPEG compression')} checked={jpeg} disabled={busy} onChange={event => setJpeg(event.target.checked)} />{tr('JPEG compression')}</label>
+        {jpeg ? <label>{tr('Smaller file')} <input type="range" aria-label="JPEG quality" min="0.1" max="1" step="0.05" value={jpegQuality} disabled={busy} onChange={event => setJpegQuality(Number(event.target.value))} /> {tr('Better quality')}</label> : null}
+        {hasSavePicker() ? null : <label><input type="checkbox" aria-label={tr('Show the PDF after export')} checked={showAfter} disabled={busy} onChange={event => setShowAfter(event.target.checked)} />{tr('Show the PDF after export')}</label>}
       </> : null}
       {format === 'dxf' ? <><label>Drawing scale 1:<input aria-label="Drawing scale denominator" type="number" min="0" step="any" value={scale} disabled={busy} onChange={event => setScale(event.target.value)} /></label>
         <p>DXF uses millimeters. Pictures and model views are omitted. Text may use substitute CAD fonts; dimensions, labels, and tables become geometry and text. Clipping is not retained.</p></> : null}
-      <p role="status">{entireDocument ? 'Entire document' : format === 'pdf' ? `${ids.length} page(s) · PDF` : vector ? `${area === 'page' ? 'Full page' : 'Drawing only'} · ${format.toUpperCase()}` : `${width} × ${height} px${ids.length > 1 ? ` per page${mixed ? ' for the first page' : ''}` : ''}`} · {name}</p>
+      <p role="status">{entireDocument ? 'Entire document' : format === 'pdf' ? `${ids.length} page(s) · PDF` : vector ? `${area === 'page' ? tr('Full page') : tr('Drawing only')} · ${format.toUpperCase()}` : `${width} × ${height} px${ids.length > 1 ? ` per page${mixed ? ' for the first page' : ''}` : ''}`} · {name}</p>
       {warnings.length ? <div role="status"><p>Export saved with notes:</p><ul>{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul></div> : null}
       {error || rangeError ? <p role="alert">{error ?? rangeError}</p> : null}
-      <div className="pf-layout-print-actions"><button type="button" onClick={() => { job.current?.abort(); onClose(); }}>{warnings.length ? 'Close' : 'Cancel'}</button>
-        <button type="button" disabled={busy || !!rangeError} onClick={() => { void exportFile(); }}>{busy ? 'Exporting…' : 'Export…'}</button></div>
+      <div className="pf-layout-print-actions"><button type="button" onClick={() => { job.current?.abort(); onClose(); }}>{warnings.length ? tr('Close') : tr('Cancel')}</button>
+        <button type="button" disabled={busy || !!rangeError} onClick={() => { void exportFile(); }}>{busy ? tr('Exporting…') : tr('Export…')}</button></div>
     </div>
   </div>, document.body);
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, CSSProperties, JSX, KeyboardEvent, MouseEvent } from 'react';
 import { imageSizeFromHeader } from '@pushform/model';
@@ -101,6 +102,7 @@ function NumberField({ label, value, onCommit, step = 1, min, max }: { label: st
  * Edit tab (color picker with RGB/HLS, opacity, texture image, size with aspect lock, colorize).
  */
 export function MaterialsPanel(): JSX.Element {
+  const tr = useTranslate();
   const app = useApp();
   useEffect(() => installUiServices(app.commands), [app]);
   useSelectionRefs(); // re-render on document changes (material edits, paint)
@@ -241,12 +243,12 @@ export function MaterialsPanel(): JSX.Element {
   return (
     <div className="pf-materials" onClick={() => menu && setMenu(null)}>
       <div className="pf-materials-head">
-        <div className="pf-materials-active" aria-label="Active material">
+        <div className="pf-materials-active" aria-label={tr('Active material')}>
           <span className="pf-swatch" style={swatchStyle(active, textureUrl(active))} aria-hidden="true" />
-          <span className="pf-materials-name">{active ? active.name : 'Default'}</span>
+          <span className="pf-materials-name">{active ? active.name : tr('Default')}</span>
         </div>
         <button type="button" className="pf-btn" onClick={create}>
-          Create
+          {tr('Create')}
         </button>
         <button type="button" className="pf-btn" onClick={sample} title="Sample a material from the model (Paint Bucket + Alt)">
           Sample
@@ -255,7 +257,7 @@ export function MaterialsPanel(): JSX.Element {
       <div className="pf-materials-tabs" role="tablist">
         {(['select', 'edit'] as MaterialsTab[]).map((t) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} className={`pf-materials-tab${tab === t ? ' is-active' : ''}`} onClick={() => setTab(t)}>
-            {t === 'select' ? 'Select' : 'Edit'}
+            {t === 'select' ? tr('Select') : tr('Edit')}
           </button>
         ))}
       </div>
@@ -263,7 +265,7 @@ export function MaterialsPanel(): JSX.Element {
       {tab === 'select' ? (
         <>
           <div className="pf-materials-toolbar">
-            <select className="pf-form-select" aria-label="Library" value={library} onChange={(e) => setLibrary(e.target.value as LibraryId)}>
+            <select className="pf-form-select" aria-label={tr('Library')} value={library} onChange={(e) => setLibrary(e.target.value as LibraryId)}>
               {LIBRARIES.map(([id, label]) => (
                 <option key={id} value={id}>
                   {label}
@@ -271,23 +273,23 @@ export function MaterialsPanel(): JSX.Element {
               ))}
             </select>
             {library === 'inModel' ? (
-              <button type="button" className="pf-btn" onClick={() => run('material.purgeUnused')} title="Purge unused materials">
-                Purge
+              <button type="button" className="pf-btn" onClick={() => run('material.purgeUnused')} title={tr('Purge unused materials')}>
+                {tr('Purge')}
               </button>
             ) : null}
           </div>
           {library === 'inModel' ? (
-            <div className={gridClass} role="listbox" aria-label="In Model">
+            <div className={gridClass} role="listbox" aria-label={tr('In Model')}>
               <button
                 type="button"
                 role="option"
                 aria-selected={activeId === null}
                 className={`pf-material-item${activeId === null ? ' is-active' : ''}`}
-                title="Default"
+                title={tr('Default')}
                 onClick={() => selectMaterial(null)}
               >
                 <span className="pf-swatch" style={{ background: '#ffffff' }} aria-hidden="true" />
-                <span className="pf-material-label">Default</span>
+                <span className="pf-material-label">{tr('Default')}</span>
               </button>
               {inModel.map((m) => (
                 <button
@@ -318,13 +320,13 @@ export function MaterialsPanel(): JSX.Element {
           {menu ? (
             <ul className="pf-menu pf-materials-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
               <li className="pf-menu-item" role="menuitem" onClick={() => menuAction('delete')}>
-                Delete
+                {tr('Delete')}
               </li>
               <li className="pf-menu-item" role="menuitem" onClick={() => menuAction('select')}>
-                Select
+                {tr('Select')}
               </li>
               <li className="pf-menu-item" role="menuitem" onClick={() => menuAction('edit')}>
-                Edit
+                {tr('Edit')}
               </li>
               <li className="pf-menu-item" role="menuitem" onClick={() => menuAction('duplicate')}>
                 Duplicate
@@ -357,6 +359,7 @@ function EditTab({
   update: (patch: Record<string, unknown>) => void;
   onFile: (e: ChangeEvent<HTMLInputElement>) => void;
 }): JSX.Element {
+  const tr = useTranslate();
   const [name, setName] = useState(material?.name ?? '');
   useEffect(() => setName(material?.name ?? ''), [material?.id, material?.name]);
   if (!material) return <p className="pf-ei-muted">Select a material to edit it (the default material cannot be edited).</p>;
@@ -382,10 +385,10 @@ function EditTab({
   return (
     <div className="pf-form">
       <div className="pf-form-row">
-        <span className="pf-form-label">Name</span>
+        <span className="pf-form-label">{tr('Name')}</span>
         <input
           className="pf-form-input"
-          aria-label="Material name"
+          aria-label={tr('Material name')}
           value={name}
           onChange={(e) => setName(e.target.value)}
           onBlur={commitName}
@@ -397,10 +400,10 @@ function EditTab({
       </div>
       <MaterialSurfaceEditor material={material} textureUrl={textureUrl} normalUrl={normalUrl} imageName={imageName} update={update} onNormalFile={onNormalFile}
         openLights={() => useAppStore.getState().showPanel('shadows')} />
-      <details className="pf-material-section"><summary>Color and texture</summary>
-      <div className="pf-form-section">Color</div>
+      <details className="pf-material-section"><summary>{tr('Color and texture')}</summary>
+      <div className="pf-form-section">{tr('Color')}</div>
       <div className="pf-materials-color">
-        <input type="color" aria-label="Color" value={css} onChange={(e) => update({ color: cssToRgb01(e.target.value) })} />
+        <input type="color" aria-label={tr('Color')} value={css} onChange={(e) => update({ color: cssToRgb01(e.target.value) })} />
         {(['R', 'G', 'B'] as const).map((label, i) => (
           <NumberField key={label} label={label} value={rgb255[i]!} min={0} max={255} onCommit={(v) => setRgb(i, v)} />
         ))}
@@ -412,13 +415,13 @@ function EditTab({
         <NumberField label="S" value={s} min={0} max={100} onCommit={(v) => setHls(2, v)} />
       </div>
       <div className="pf-form-row">
-        <span className="pf-form-label">Opacity</span>
+        <span className="pf-form-label">{tr('Opacity')}</span>
         <div className="pf-form-range">
-          <input type="range" aria-label="Opacity" min={0} max={100} value={Math.round(material.alpha * 100)} onChange={(e) => update({ alpha: Number(e.target.value) / 100 })} />
+          <input type="range" aria-label={tr('Opacity')} min={0} max={100} value={Math.round(material.alpha * 100)} onChange={(e) => update({ alpha: Number(e.target.value) / 100 })} />
           <span>{Math.round(material.alpha * 100)}%</span>
         </div>
       </div>
-      <div className="pf-form-section">Texture</div>
+      <div className="pf-form-section">{tr('Texture')}</div>
       <label className="pf-form-check">
         <input
           type="checkbox"
@@ -427,18 +430,18 @@ function EditTab({
             if (!e.target.checked) update({ texture: null });
           }}
           disabled={!tex}
-          aria-label="Use texture image"
+          aria-label={tr('Use texture image')}
         />
-        Use texture image
+        {tr('Use texture image')}
       </label>
       <div className="pf-form-row">
-        <span className="pf-form-label">Image</span>
-        <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-label="Texture image file" onChange={(e) => void onFile(e)} />
+        <span className="pf-form-label">{tr('Image')}</span>
+        <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-label={tr('Texture image file')} onChange={(e) => void onFile(e)} />
       </div>
       {tex ? (
         <>
           <div className="pf-form-row">
-            <span className="pf-form-label">Width (m)</span>
+            <span className="pf-form-label">{tr('Width (m)')}</span>
             <NumberField
               label="Texture width"
               value={Number(tex.widthM.toFixed(4))}
@@ -448,7 +451,7 @@ function EditTab({
             />
           </div>
           <div className="pf-form-row">
-            <span className="pf-form-label">Height (m)</span>
+            <span className="pf-form-label">{tr('Height (m)')}</span>
             <NumberField
               label="Texture height"
               value={Number(tex.heightM.toFixed(4))}
@@ -459,15 +462,15 @@ function EditTab({
           </div>
           <div className="pf-form-actions">
             <label className="pf-form-check">
-              <input type="checkbox" checked={lockAspect} onChange={(e) => setLockAspect(e.target.checked)} aria-label="Lock aspect ratio" />
+              <input type="checkbox" checked={lockAspect} onChange={(e) => setLockAspect(e.target.checked)} aria-label={tr('Lock aspect ratio')} />
               Lock aspect
             </label>
-            <button type="button" className="pf-btn" onClick={() => update({ texture: { widthM: 1, heightM: aspect } })} title="Reset size">
-              Reset size
+            <button type="button" className="pf-btn" onClick={() => update({ texture: { widthM: 1, heightM: aspect } })} title={tr('Reset size')}>
+              {tr('Reset size')}
             </button>
             <label className="pf-form-check">
-              <input type="checkbox" checked={tex.colorize} onChange={(e) => update({ texture: { colorize: e.target.checked } })} aria-label="Colorize" />
-              Colorize
+              <input type="checkbox" checked={tex.colorize} onChange={(e) => update({ texture: { colorize: e.target.checked } })} aria-label={tr('Colorize')} />
+              {tr('Colorize')}
             </label>
           </div>
           {textureUrl ? <img src={textureUrl} alt="" style={{ maxWidth: '100%', maxHeight: 96, border: '1px solid var(--pf-border)' }} /> : null}

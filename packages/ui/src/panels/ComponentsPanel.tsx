@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useMemo, useState } from 'react';
 import type { JSX, MouseEvent } from 'react';
 import type { DefId } from '@pushform/core';
@@ -39,6 +40,7 @@ function useThumbnails(state: DocumentState, components: readonly ComponentDefin
 }
 
 export function ComponentsPanel(): JSX.Element {
+  const tr = useTranslate();
   const app = useApp();
   const state = useDocumentState();
   const components = useMemo(() => inModelComponents(state), [state]);
@@ -80,14 +82,14 @@ export function ComponentsPanel(): JSX.Element {
   return (
     <div className="pf-materials pf-components" onClick={() => menu && setMenu(null)}>
       <div className="pf-materials-head">
-        <div className="pf-materials-active" aria-label="Selected component">
+        <div className="pf-materials-active" aria-label={tr('Selected component')}>
           <span className="pf-materials-name">{selected ? selected.name : 'No component selected'}</span>
         </div>
       </div>
-      <div className="pf-materials-tabs" role="tablist" aria-label="Components">
+      <div className="pf-materials-tabs" role="tablist" aria-label={tr('Components')}>
         {(['select', 'edit', 'statistics'] as const).map((t) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} className={`pf-materials-tab${tab === t ? ' is-active' : ''}`} onClick={() => setTab(t)}>
-            {t === 'select' ? 'Select' : t === 'edit' ? 'Edit' : 'Statistics'}
+            {t === 'select' ? tr('Select') : t === 'edit' ? tr('Edit') : tr('Statistics')}
           </button>
         ))}
       </div>
@@ -95,7 +97,7 @@ export function ComponentsPanel(): JSX.Element {
       {tab === 'select' ? (
         <>
           {components.length ? (
-            <div className="pf-materials-grid is-large pf-components-grid" role="listbox" aria-label="In Model">
+            <div className="pf-materials-grid is-large pf-components-grid" role="listbox" aria-label={tr('In Model')}>
               {components.map((d) => {
                 const thumbnail = thumbnails.get(d.id);
                 return (
@@ -112,19 +114,19 @@ export function ComponentsPanel(): JSX.Element {
           )}
           {menu ? (
             <ul className="pf-menu pf-materials-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
-              <li className="pf-menu-item" role="menuitem" onClick={() => menuAction('selectInstances')}>Select Instances</li>
-              <li className="pf-menu-item" role="menuitem" onClick={() => menuAction('replace')}>Replace Selected</li>
-              <li className="pf-menu-item" role="menuitem" onClick={() => menuAction('delete')}>Delete</li>
-              <li className="pf-menu-item" role="menuitem" onClick={() => menuAction('properties')}>Properties</li>
+              <li className="pf-menu-item" role="menuitem" onClick={() => menuAction('selectInstances')}>{tr('Select Instances')}</li>
+              <li className="pf-menu-item" role="menuitem" onClick={() => menuAction('replace')}>{tr('Replace Selected')}</li>
+              <li className="pf-menu-item" role="menuitem" onClick={() => menuAction('delete')}>{tr('Delete')}</li>
+              <li className="pf-menu-item" role="menuitem" onClick={() => menuAction('properties')}>{tr('Properties')}</li>
             </ul>
           ) : null}
         </>
       ) : tab === 'edit' ? (
-        selected ? <EditTab key={selected.id} definition={selected} run={run} /> : <p className="pf-form-note">Select a component in the Select tab.</p>
+        selected ? <EditTab key={selected.id} definition={selected} run={run} /> : <p className="pf-form-note">{tr('Select a component in the Select tab.')}</p>
       ) : selected ? (
         <StatisticsTab state={state} definition={selected} />
       ) : (
-        <p className="pf-form-note">Select a component in the Select tab.</p>
+        <p className="pf-form-note">{tr('Select a component in the Select tab.')}</p>
       )}
     </div>
   );
@@ -134,6 +136,7 @@ const GLUE: readonly [ComponentBehaviors['glueTo'], string][] = [['none', 'None'
 
 /** Edit tab: name and description, committed on Enter or leaving the field, and the behaviors Make Component sets. */
 function EditTab({ definition, run }: { definition: ComponentDefinition; run: (id: string, params: unknown) => unknown }): JSX.Element {
+  const tr = useTranslate();
   const [name, setName] = useState(definition.name);
   const [description, setDescription] = useState(definition.description);
   useEffect(() => setName(definition.name), [definition.name]);
@@ -148,19 +151,19 @@ function EditTab({ definition, run }: { definition: ComponentDefinition; run: (i
   return (
     <div className="pf-form">
       <div className="pf-form-row">
-        <span className="pf-form-label">Name</span>
-        <input className="pf-form-input" aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} onBlur={commitName}
+        <span className="pf-form-label">{tr('Name')}</span>
+        <input className="pf-form-input" aria-label={tr('Name')} value={name} onChange={(e) => setName(e.target.value)} onBlur={commitName}
           onKeyDown={(e) => { if (e.key === 'Enter') commitName(); else if (e.key === 'Escape') setName(definition.name); e.stopPropagation(); }} />
       </div>
       <div className="pf-form-row">
-        <span className="pf-form-label">Description</span>
-        <textarea className="pf-form-input" aria-label="Description" rows={3} value={description} onChange={(e) => setDescription(e.target.value)}
+        <span className="pf-form-label">{tr('Description')}</span>
+        <textarea className="pf-form-input" aria-label={tr('Description')} rows={3} value={description} onChange={(e) => setDescription(e.target.value)}
           onBlur={() => { if (description !== definition.description) set({ description }); }} onKeyDown={(e) => e.stopPropagation()} />
       </div>
-      <div className="pf-form-section">Alignment</div>
+      <div className="pf-form-section">{tr('Alignment')}</div>
       <div className="pf-form-row">
-        <span className="pf-form-label">Glue to</span>
-        <select className="pf-form-select" aria-label="Glue to" value={behaviors.glueTo} onChange={(e) => set({ glueTo: e.target.value })}>
+        <span className="pf-form-label">{tr('Glue to')}</span>
+        <select className="pf-form-select" aria-label={tr('Glue to')} value={behaviors.glueTo} onChange={(e) => set({ glueTo: e.target.value })}>
           {GLUE.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </div>
@@ -188,6 +191,7 @@ const STATISTICS: readonly [keyof EntityCounts, string][] = [
 
 /** Statistics tab: what the component holds, as Model Info counts it. */
 function StatisticsTab({ state, definition }: { state: DocumentState; definition: ComponentDefinition }): JSX.Element {
+  const tr = useTranslate();
   const [nested, setNested] = useState(false);
   const counts = useMemo(() => entityCounts(state, nested, definition.id), [state, nested, definition.id]);
   return (
@@ -196,7 +200,7 @@ function StatisticsTab({ state, definition }: { state: DocumentState; definition
         <input type="checkbox" checked={nested} onChange={(e) => setNested(e.target.checked)} />
         Show nested components
       </label>
-      <table className="pf-model-stats" aria-label="Component statistics">
+      <table className="pf-model-stats" aria-label={tr('Component statistics')}>
         <tbody>
           {STATISTICS.map(([key, label]) => <tr key={key}><th scope="row">{label}</th><td>{counts[key]}</td></tr>)}
         </tbody>

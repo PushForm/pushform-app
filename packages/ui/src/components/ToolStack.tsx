@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { registerGuidanceTargets } from '../guidance';
 import { useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
 import type { JSX, KeyboardEvent } from 'react';
@@ -47,6 +48,8 @@ export function ToolStack({
   activeId,
   onSelect,
 }: ToolStackProps): JSX.Element | null {
+  const tr = useTranslate();
+  const toolsLabel = tr('{name} tools').replace('{name}', tr(title));
   const menuId = useId();
   const wrapper = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -157,10 +160,10 @@ export function ToolStack({
       <ToolButton
         type="button"
         className={`pf-toolbtn${owned ? ' is-active' : ''}`}
-        title={current.key ? `${current.title} (${current.key})` : current.title}
+        title={current.key ? `${tr(current.title)} (${current.key})` : tr(current.title)}
         data-guidance-skip="true"
         data-guidance-alias={`toolbar:${current.id}`}
-        aria-label={current.title}
+        aria-label={tr(current.title)}
         aria-pressed={owned !== undefined}
         onClick={() => pick(current.id, false)}
         onKeyDown={onFaceKeyDown}
@@ -171,8 +174,8 @@ export function ToolStack({
         type="button"
         className="pf-tool-stack-expand"
         data-guidance-skip="true"
-        aria-label={`${title} tools`}
-        title={`${title} tools`}
+        aria-label={toolsLabel}
+        title={toolsLabel}
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-controls={menuId}
@@ -185,7 +188,7 @@ export function ToolStack({
               ref={menu}
               className="pf-tool-stack-menu"
               role="menu"
-              aria-label={`${title} tools`}
+              aria-label={toolsLabel}
               aria-orientation="vertical"
               style={position}
               onBlur={(event) => {
@@ -200,12 +203,12 @@ export function ToolStack({
                   type="button"
                   role="menuitemradio"
                   aria-checked={current.id === tool.id}
-                  aria-label={tool.title}
+                  aria-label={tr(tool.title)}
                   aria-keyshortcuts={tool.key}
                   onClick={() => pick(tool.id, true)}
                 >
                   <Icon name={tool.icon} size={18} />
-                  <span>{tool.title}</span>
+                  <span>{tr(tool.title)}</span>
                   {tool.key ? <kbd aria-hidden="true">{tool.key}</kbd> : null}
                 </button>
               ))}

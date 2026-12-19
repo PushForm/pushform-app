@@ -16,6 +16,7 @@
     "dialog:allow-open",
     "dialog:allow-save",
     "fs:allow-read-file",
+    "fs:allow-stat",
     "fs:allow-write-file",
     {
       "identifier": "opener:allow-open-path",

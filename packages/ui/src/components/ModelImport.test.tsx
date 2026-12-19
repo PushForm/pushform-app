@@ -17,6 +17,9 @@ vi.mock('../../../render/node_modules/troika-three-text', async original => {
   class Text extends troika.Text { override sync(callback?: () => void): void { callback?.(); } }
   return { ...troika, Text };
 });
+const desktop = vi.hoisted(() => ({ open: vi.fn(), stat: vi.fn(), readFile: vi.fn() }));
+vi.mock('@tauri-apps/plugin-dialog', () => ({ open: desktop.open }));
+vi.mock('@tauri-apps/plugin-fs', () => ({ stat: desktop.stat, readFile: desktop.readFile }));
 const readModel = vi.mocked(readSketchUpInWorker);
 function scene(): SketchUpImport {
   return { version: '{26}', root: { key: -1, guid: 'ROOT', name: 'Model', image: false, group: false, alwaysFaceCamera: false, shadowsFaceSun: false,
@@ -60,6 +63,57 @@ function pendingRead(): { finish: (scene: SketchUpImport) => void } {
 }
 
 describe('Model import UI', () => {
+  it('imports a Windows path selected in the native picker into the current model', async () => {
+    vi.stubGlobal('isTauri', true);
+    const path = 'C:\\My Models\\Chair.SKP';
+    desktop.open.mockResolvedValueOnce(path);
+    desktop.stat.mockResolvedValueOnce({ size: 4 });
+    desktop.readFile.mockResolvedValueOnce(new Uint8Array([1, 2, 3, 4]));
+    readModel.mockResolvedValue(scene());
+    setup();
+    const original = session.active;
+    if (original.type !== 'model') throw new Error('Expected model');
+    fireEvent.click(screen.getByRole('button', { name: 'Main menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Import...' }));
+    await screen.findByRole('dialog', { name: 'SketchUp import report' });
+    expect(desktop.readFile).toHaveBeenCalledWith(path);
+    expect(session.tabs).toHaveLength(1);
+    expect(original.app.document.doc.rootDefinition.entities.instances.size).toBe(1);
+  });
+
+  it('leaves the model unchanged when the native picker is cancelled', async () => {
+    vi.stubGlobal('isTauri', true);
+    desktop.open.mockClear().mockResolvedValueOnce(null);
+    desktop.stat.mockClear();
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Main menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Import...' }));
+    await waitFor(() => expect(desktop.open).toHaveBeenCalledOnce());
+    expect(desktop.stat).not.toHaveBeenCalled();
+    expect(readModel).not.toHaveBeenCalled();
+    expect(session.isDirty(session.active)).toBe(false);
+  });
+
+  it('accepts file drops on the model canvas without reopening the desktop picker', async () => {
+    vi.stubGlobal('isTauri', true);
+    desktop.open.mockClear();
+    readModel.mockResolvedValue(scene());
+    setup();
+    const original = session.active;
+    if (original.type !== 'model') throw new Error('Expected model');
+    const viewport = document.createElement('div');
+    viewport.className = 'pf-viewport';
+    document.querySelector('.pf-app')!.append(viewport);
+    const canvas = viewport.appendChild(document.createElement('canvas'));
+    const dataTransfer = { types: ['Files'], files: [file('Chair.skp')] };
+    expect(fireEvent.drop(document.body, { dataTransfer })).toBe(true);
+    expect(fireEvent.dragOver(canvas, { dataTransfer })).toBe(false);
+    expect(fireEvent.drop(canvas, { dataTransfer })).toBe(false);
+    await screen.findByRole('dialog', { name: 'SketchUp import report' });
+    expect(desktop.open).not.toHaveBeenCalled();
+    expect(original.app.document.doc.rootDefinition.entities.instances.size).toBe(1);
+  });
+
   it('opens a STEP file in a tab named after it that draws the parts as they are read, then opens the model', async () => {
     const read = pendingRead(); setup();
     const original = session.active;

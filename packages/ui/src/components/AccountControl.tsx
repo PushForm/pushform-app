@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
-import { useTranslate } from '../language';
+import { LanguagePicker, useTranslate } from '../language';
 import { useContext, useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -118,6 +118,10 @@ function AccountDialog({ cloud, state, profiles, profileState, account, accountS
         <button className="pf-btn" type="button" disabled={pending} onClick={() => {
           void cloud.signOut().then(ok => { if (ok) close.current(); });
         }}>{state.pending === 'signingOut' ? tr('Signing out…') : tr('Sign out')}</button>
+      </div>
+      <div className="pf-account-language">
+        <label htmlFor="pf-account-language">{tr('Language')}</label>
+        <LanguagePicker id="pf-account-language" />
       </div>
       {profiles ? <section className="pf-account-profile" aria-labelledby="pf-account-profile-title">
         <h3 id="pf-account-profile-title">{tr('Profile')}</h3>

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
-import { LanguagePicker, useTranslate } from '../language';
+import { useTranslate } from '../language';
 import { registerGuidanceTargets } from '../guidance';
 import { useLayoutEffect, useEffect, useRef, useState, type ChangeEvent, type JSX } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
@@ -902,7 +902,6 @@ export function TopBar({ session, cloud, cloudFiles, buildInfo, autosave, onHome
         title={`${autosave ? tr('Save version') : tr('Save')} (${typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘S' : 'Ctrl+S'})`}
         disabled={commonsActive} onClick={() => fileActions.current.save()}><Icon name="save" size={20}/></ToolButton>
       <CommandSearch compact source={() => commandSearchSourceFor(session.active)} />
-      <LanguagePicker />
       <AccountControl compact cloud={cloud} onExtensions={onExtensions} />
       {aboutOpen ? <AboutDialog build={buildInfo ?? UNKNOWN_BUILD} onClose={() => setAboutOpen(false)} /> : null}
       {cloudBrowser && cloudFiles ? <CloudBrowser api={cloudFiles} session={session} owner={cloudOwner}

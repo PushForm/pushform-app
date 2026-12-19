@@ -28,8 +28,13 @@ export function translator(language: Language) {
   return (source: string): string => language === 'en' ? source : messages.get(source)?.[language] ?? source;
 }
 
+function applyDocumentLanguage(language: Language): void {
+  if (typeof document !== 'undefined') document.documentElement.lang = language;
+}
+
 const useLanguage = create<{ language: Language; translate: ReturnType<typeof translator> }>(() => {
   const language = initialLanguage();
+  applyDocumentLanguage(language);
   return { language, translate: translator(language) };
 });
 
@@ -41,12 +46,13 @@ export function useTranslate() {
   return useLanguage(state => state.translate);
 }
 
-export function LanguagePicker() {
+export function LanguagePicker({ id }: { id?: string } = {}) {
   const { language, translate } = useLanguage();
-  useEffect(() => { document.documentElement.lang = language; }, [language]);
-  return <select className="pf-language" aria-label={translate('Language')} value={language}
+  useEffect(() => { applyDocumentLanguage(language); }, [language]);
+  return <select id={id} className="pf-language" aria-label={id ? undefined : translate('Language')} value={language}
     onChange={event => {
       const next = resolveLanguage(event.currentTarget.value, []);
+      applyDocumentLanguage(next);
       useLanguage.setState({ language: next, translate: translator(next) });
       try { localStorage.setItem(preference, next); } catch { /* Keep the in-memory preference. */ }
     }}>

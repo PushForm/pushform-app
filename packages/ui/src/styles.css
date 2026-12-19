@@ -2334,6 +2334,9 @@
 .pf-account-session-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .pf-account-session-row p { min-width: 0; overflow-wrap: anywhere; }
 .pf-account-session-row button { flex-shrink: 0; margin-left: auto; }
+.pf-account-language { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.pf-account-language label { font-weight: 550; }
+.pf-account-language .pf-language { padding: 6px 10px; border-radius: var(--pf-radius); background: var(--pf-surface-2); color: var(--pf-text); font: inherit; }
 .pf-account-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .pf-account-heading h2 { margin: 0; font-size: 20px; }
 .pf-account-title-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -2349,7 +2352,7 @@
 .pf-account-dialog button.pf-account-primary { width: 100%; background: var(--pf-accent); border-color: var(--pf-accent); color: #fff; }
 .pf-account-dialog button.pf-account-subscribe { background: #ef5a2a; border-color: #ef5a2a; color: #0f1217; font-weight: 600; }
 .pf-account-dialog button:disabled { opacity: .55; cursor: default; }
-.pf-account-dialog :is(input, button, summary):focus-visible, .pf-account-button:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 2px; }
+.pf-account-dialog :is(input, select, button, summary):focus-visible, .pf-account-button:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 2px; }
 .pf-account-secondary { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .pf-account-error { color: var(--pf-danger); }
 /* Export and deletion sections in account details. */

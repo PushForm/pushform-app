@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
-import { LanguagePicker, useLocale, useTranslate } from '../language';
+import { useLocale, useTranslate } from '../language';
 import { useEffect, useRef, useState, type FormEvent, type JSX } from 'react';
 import { CLOUD_PAGE_SIZE, cloudFileName, type CloudFile, type CloudFilesApi, type CloudFolder, type CloudItemKind, type CloudProject, type CloudSession, type CloudTrashItem } from '@pushform/cloud';
 import { LuArrowRight, LuChevronRight, LuClock3, LuEllipsis, LuFolder, LuFolderInput, LuFolderPlus, LuGrid2X2, LuList, LuPencil, LuPlus, LuRefreshCw, LuSearch, LuShieldCheck, LuTrash2, LuUndo2 } from 'react-icons/lu';
@@ -260,7 +260,6 @@ export function CloudHome({ api, cloud, recents, openTabs, ownerId, buildInfo, o
       <div className="pf-home-header-actions">
         {onRequests ? <button ref={requestsButton} type="button" className="pf-home-requests-button" aria-label={tr('AI Chat')} title={tr('AI Chat')}
           aria-haspopup="dialog" aria-expanded={requestsOpen} onClick={() => onRequests(requestsButton.current)}><RiChatAiLine aria-hidden="true" /></button> : null}
-        <LanguagePicker />
         <AccountControl cloud={cloud} onExtensions={onExtensions} />
       </div>
     </header>

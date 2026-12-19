@@ -163,7 +163,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  openskp@1.11.0: e330f8138d9bcb9d67dd241c1bdb7435382a14b81fede64fab3c1472a4086be0
+  openskp@1.11.0: 6f88b3154fc9ad4ed0e1c12dbf6063cbb9e42b3a24fa1ff63c2fec68268cf930
 
 importers:
 
@@ -547,7 +547,7 @@ importers:
         version: 0.8.3
       openskp:
         specifier: 1.11.0
-        version: 1.11.0(patch_hash=e330f8138d9bcb9d67dd241c1bdb7435382a14b81fede64fab3c1472a4086be0)
+        version: 1.11.0(patch_hash=6f88b3154fc9ad4ed0e1c12dbf6063cbb9e42b3a24fa1ff63c2fec68268cf930)
       protobufjs:
         specifier: 8.8.1
         version: 8.8.1
@@ -7917,7 +7917,7 @@ snapshots:
       regex: 6.1.0
       regex-recursion: 6.0.2
 
-  openskp@1.11.0(patch_hash=e330f8138d9bcb9d67dd241c1bdb7435382a14b81fede64fab3c1472a4086be0):
+  openskp@1.11.0(patch_hash=6f88b3154fc9ad4ed0e1c12dbf6063cbb9e42b3a24fa1ff63c2fec68268cf930):
     dependencies:
       earcut: 3.2.4
       fflate: 0.8.3

@@ -857,7 +857,8 @@ describe('SketchUp import', () => {
       return t;
     };
     // A free point, a vertex two instances deep, points along an edge, and a point on a face inside a group.
-    expect(at('Free point', [2, -1, 0]).leader).toBe('pushpin');
+    expect(scene.root.texts.find(t => t.text === 'Free point')?.font).toEqual({ family: 'Tahoma', sizePt: 12, bold: false, italic: false });
+    expect(at('Free point', [2, -1, 0])).toMatchObject({ leader: 'pushpin', fontFamily: 'Tahoma', fontSizePt: 12, arrow: 'closed' });
     at('Post corner', [3, 2, 1]);
     at('Edge middle', [1, 3, 0]);
     at('Edge quarter', [0.5, 3, 0]);
@@ -895,11 +896,11 @@ describe('SketchUp import', () => {
   });
 
   it('reads a text\'s font and arrow from the file', () => {
-    // The writer stores the default text font record: Tahoma, 8 pt, regular, with a closed arrow.
+    // The writer stores the default text font record: Verdana, 10 pt, regular, with a closed arrow.
     const b = create();
     b.addText('Label', [1, 2, 3], [4, 0, 0]);
     const [text] = parseSkp(b.toBytes().buffer as ArrayBuffer).root.texts;
-    expect(text).toMatchObject({ text: 'Label', font: { name: 'Tahoma', size: 8, bold: false, italic: false }, arrowType: 3 });
+    expect(text).toMatchObject({ text: 'Label', font: { name: 'Verdana', size: 10, bold: false, italic: false }, arrowType: 3 });
   });
 
   it('imports a text\'s font, its material\'s color, its arrow and a view-based leader\'s offset', () => {

@@ -207,27 +207,85 @@ function modelData(bytes: Uint8Array): Uint8Array | null {
   return Object.values(files)[0] ?? null;
 }
 
-function modelRenderingBody(data: Uint8Array): Uint8Array | null {
+// VFF tables use little-endian tag and size headers. Stay inside the parent
+// record and follow only known containers, so a damaged table stays optional.
+function* records(data: Uint8Array | undefined, tag: number) {
+  if (!data) return;
   const view = new DataView(data.buffer, data.byteOffset, data.length);
-  function child(start: number, end: number, tag: number): [number, number] | null {
-    for (let p = start; p + 6 <= end;) {
-      const next = p + 6 + view.getUint32(p + 2, true);
-      if (next > end) return null;
-      if (view.getUint16(p, true) === tag) return [p + 6, next];
-      p = next;
-    }
-    return null;
+  for (let p = 0; p + 6 <= data.length;) {
+    const end = p + 6 + view.getUint32(p + 2, true);
+    if (end > data.length) return;
+    if (view.getUint16(p, true) === tag) yield data.subarray(p + 6, end);
+    p = end;
   }
-  const model = child(0, data.length, 500);
-  const wrapper = model && child(...model, 507);
-  const record = wrapper && child(...wrapper, 29500);
-  return record ? data.subarray(...record) : null;
+}
+
+function child(data: Uint8Array | undefined, ...path: number[]): Uint8Array | undefined {
+  for (const tag of path) data = records(data, tag).next().value ?? undefined;
+  return data;
+}
+
+function entityId(bytes?: Uint8Array) {
+  if (!bytes?.length || bytes.length > 8) return;
+  let id = 0;
+  for (let i = bytes.length - 1; i >= 0; i--) id = id * 256 + bytes[i]!;
+  return Number.isSafeInteger(id) ? id : undefined;
+}
+
+export interface SketchUpFont {
+  name: string; size: number; bold: boolean; italic: boolean; worldSize: boolean; height: number;
+}
+
+function modelTables(model: Uint8Array) {
+  const decoder = new TextDecoder();
+  const fonts = new Map<number, SketchUpFont>();
+  for (const font of records(child(model, 509, 20000, 20001), 20500)) {
+    const key = child(font, 1500);
+    const id = entityId(child(key, 1502) ?? key);
+    const name = child(font, 20501);
+    if (id === undefined || !name) continue;
+    const size = child(font, 20504), height = child(font, 20506);
+    fonts.set(id, {
+      name: decoder.decode(name), bold: !!child(font, 20502)?.[0], italic: !!child(font, 20503)?.[0],
+      size: size?.length === 4 ? new DataView(size.buffer, size.byteOffset, 4).getUint32(0, true) : 12,
+      worldSize: !!child(font, 20505)?.[0],
+      height: height?.length === 8 ? new DataView(height.buffer, height.byteOffset, 8).getFloat64(0, true) : 0,
+    });
+  }
+
+  const tagFolders: { name: string; hidden: boolean; parent: number | null }[] = [];
+  const folderByTag = new Map<number, number>();
+  // The outer folder is the unnamed root. Its children are the visible hierarchy.
+  function folders(list: Uint8Array | undefined, parent: number | null, depth: number) {
+    if (depth > 64) return;
+    for (const folder of records(list, 16000)) {
+      const index = tagFolders.length;
+      tagFolders.push({ name: decoder.decode(child(folder, 16001)).replace(/\0/g, ''), hidden: child(folder, 16002)?.[0] === 1, parent });
+      const ids = child(folder, 16004);
+      for (let p = 0; ids && p < ids.length;) {
+        const n = ids[p++]!;
+        if (!n || p + n > ids.length) break;
+        const id = entityId(ids.subarray(p, p + n));
+        if (id !== undefined) folderByTag.set(id, index);
+        p += n;
+      }
+      folders(child(folder, 16003), index, depth + 1);
+    }
+  }
+  folders(child(model, 504, 15000, 15003, 16000, 16003), null, 0);
+  return { fonts, tagFolders, folderByTag };
+}
+
+export function sceneRenderingOptions(record: Uint8Array, version: string) {
+  const major = Number(/^\{?(\d+)/.exec(version)?.[1]);
+  return major >= 21 ? vffRenderingOptions(record) : classicRenderingOptions(record, 0, major);
 }
 
 /** Read only settings absent from the reader API. Saved scenes have their own overrides. */
 export function sketchUpMetadata(bytes: Uint8Array, model: Model) {
   let unitsOptions: Record<string, number | boolean> | null = null;
   const version = Number(/^\{?(\d+)/.exec(model.version)?.[1]);
+  let tables: ReturnType<typeof modelTables> | undefined;
   let decoded: RenderingOptions | null = null;
   if (version >= 4 && version <= 20) {
     unitsOptions = readUnitsOptions(bytes, true);
@@ -237,7 +295,9 @@ export function sketchUpMetadata(bytes: Uint8Array, model: Model) {
     try {
       const data = modelData(bytes);
       if (data) unitsOptions = readUnitsOptions(data, false);
-      const body = data && modelRenderingBody(data);
+      const envelope = data && child(data, 500);
+      if (envelope) tables = modelTables(envelope);
+      const body = envelope && child(envelope, 507, 29500);
       if (body) decoded = vffRenderingOptions(body, style);
     } catch {
       // Optional display data must not prevent opening geometry the reader recovered.
@@ -250,7 +310,7 @@ export function sketchUpMetadata(bytes: Uint8Array, model: Model) {
   const { DisplaySectionPlanes: planes, DisplaySectionCuts: cuts } = options;
   const sectionDisplay = model.sectionDisplay !== undefined ? model.sectionDisplay :
     typeof planes === 'boolean' && typeof cuts === 'boolean' ? { planes, cuts } : null;
-  return { unitsOptions, renderingOptions: Object.keys(options).length ? options : null, sectionDisplay };
+  return { ...tables, unitsOptions, renderingOptions: Object.keys(options).length ? options : null, sectionDisplay };
 }
 
 

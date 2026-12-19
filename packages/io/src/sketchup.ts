@@ -10,7 +10,7 @@ import { meshTopologyProblems } from '@pushform/kernel';
 import { addThroughSplits, insertSplits, shadedRegion, splitSegment, type FacePiece, type ShadedRegion } from './sketchupCrossingFaces';
 import type { BackgroundStyle, CurveKind, EdgeStyle, EdgeStyleMode, FaceStyle, FaceStyleMode, ModelingColors, MeshPartGeometry, MeshPartSource } from '@pushform/model';
 import { fastHash, hashImageBytes, imageSizeFromHeader } from '@pushform/model';
-import { sketchUpMetadata } from './sketchupRendering';
+import { type SketchUpFont, sceneRenderingOptions, sketchUpMetadata } from './sketchupRendering';
 import { TiffError, tiffToPng } from './tiff';
 import type {
   ArcCurve, ConstructionLine, ConstructionPoint, Definition, Dimension, Edge, Face, Material, SectionPlane, SkpModel,
@@ -27,15 +27,19 @@ export const MAX_SKETCHUP_BYTES = 128 * 1024 * 1024;
 const INCH = 0.0254;
 
 // Tag folders of 2021+ files: each tag's folder, and the folders with their parents.
-type ReaderLayer = SkpModel['layers'][number] & { folder?: number | null };
+type ReaderLayer = SkpModel['layers'][number] & { id?: number; folder?: number | null };
 export type ReaderPage = SkpModel['pages'][number] & {
   renderingOptions?: Record<string, RenderingOption> | null;
+  renderingRecord?: Uint8Array;
   activeSectionPlanes?: string[] | null;
 };
 export type ReaderText = Definition['texts'][number] & {
-  font?: { name: string; size: number; bold: boolean; italic: boolean; worldSize: boolean; height: number } | null;
+  fontId?: number;
+  font?: SketchUpFont | null;
 };
 type ReaderModel = SkpModel & {
+  fonts?: ReadonlyMap<number, SketchUpFont>;
+  folderByTag?: ReadonlyMap<number, number>;
   scenesUnread?: number;
   unitsOptions?: Record<string, number | boolean> | null;
   sectionDisplay?: { planes: boolean; cuts: boolean } | null;
@@ -250,7 +254,7 @@ export interface ImportedDisplay {
   background: Partial<BackgroundStyle>;
   modeling: Partial<ModelingColors>;
 }
-/** A SketchUp rendering option as the reader patch returns it: a number, a flag, or an r, g, b, a color in 0..255. */
+/** A decoded SketchUp rendering option: a number, a flag, or an r, g, b, a color in 0..255. */
 type RenderingOption = number | boolean | [number, number, number, number];
 
 /**
@@ -417,8 +421,7 @@ export function prepareSketchUp(model: ReaderModel, onProgress?: (p: ImportProgr
   for (const [key, m] of model.materialsById) {
     const image = textureOf(m);
     const texture: ImportedMaterial['texture'] = image && { ...image,
-      // The material color is the colorize color. Older files' material type and colorize type come
-      // from PushForm's reader patch.
+      // The material color is the colorize color.
       ...(m.colorized ? { colorize: m.colorizeType === 1 ? 'tint' as const : 'shift' as const } : {}) };
     // Opacity is the material's own opacity setting (openskp's `transparency`, 1 = opaque). The color's
     // alpha byte of pre-2021 files is not opacity: textured materials store their texture's average there, and many
@@ -448,7 +451,7 @@ export function prepareSketchUp(model: ReaderModel, onProgress?: (p: ImportProgr
   const counts = { reversed: 0, openParts: 0, openFaces: 0 };
   const visit = (source: Definition, key: number, depth: number): ImportedDefinition => {
     if (depth > 128) throw new Error(`${format.name} component nesting exceeds 128 levels.`);
-    const result = convertDefinition(source, key, warn, uv, counts, crossings, format);
+    const result = convertDefinition(source, key, warn, uv, counts, crossings, format, model.fonts);
     convertAnnotations(source, result, tally, major >= 21);
     active.add(key);
     for (const [index, inst] of source.instances.entries()) {
@@ -503,7 +506,8 @@ export function prepareSketchUp(model: ReaderModel, onProgress?: (p: ImportProgr
       v3len(v3sub(point(page.target), point(page.eye))) > LENGTH_TOL && v3len(page.up) > LENGTH_TOL;
     if (!valid && saves(flags, 1)) warn(`Scene "${page.name}" has no usable camera; it keeps only its tag visibility.`);
     // Bit 2 of the flags: the scene saves its style.
-    const display = saves(flags, 2) ? sketchUpDisplay(page.renderingOptions) : null;
+    const display = saves(flags, 2) ? sketchUpDisplay(page.renderingOptions ??
+      (page.renderingRecord ? sceneRenderingOptions(page.renderingRecord, model.version) : null)) : null;
     return { name: page.name, hiddenTags: [...page.hiddenLayers], usesTags: saves(flags, 32), camera: valid ? {
       eye: point(page.eye!), target: point(page.target!), up: v3normalize(page.up!), perspective: !page.parallel,
       fov: Number.isFinite(page.fov) && page.fov > 0 ? page.fov : 35, height: page.orthoHeight * INCH,
@@ -514,7 +518,8 @@ export function prepareSketchUp(model: ReaderModel, onProgress?: (p: ImportProgr
   return { version: model.version, root, definitions, materials, images,
     tags: (model.layers as ReaderLayer[]).map(l => {
       const texture = tagTextures.get(l.name);
-      return { name: l.name, color: color(l.color), visible: !l.hidden, ...(l.folder != null ? { folder: l.folder } : {}), ...(texture ? { texture } : {}) };
+      const folder = l.folder ?? (l.id !== undefined ? model.folderByTag?.get(l.id) : undefined);
+      return { name: l.name, color: color(l.color), visible: !l.hidden, ...(folder != null ? { folder } : {}), ...(texture ? { texture } : {}) };
     }),
     tagFolders: ((model as ReaderModel).tagFolders ?? []).map(f => ({ name: f.name, visible: !f.hidden, parent: f.parent })), scenes,
     units: sketchUpUnits(model.unitsOptions ?? null), sectionDisplay: model.sectionDisplay ?? null,
@@ -657,11 +662,12 @@ function pictureOf(source: Definition, uv: UvContext): ImportedDefinition['pictu
 }
 
 function convertDefinition(source: Definition, key: number, warn: (m: string) => void, uv: UvContext,
-  counts: { reversed: number; openParts: number; openFaces: number }, crossings: CrossingTally, format: ImportFormat): ImportedDefinition {
+  counts: { reversed: number; openParts: number; openFaces: number }, crossings: CrossingTally, format: ImportFormat,
+  fonts: ReaderModel['fonts']): ImportedDefinition {
   const result: ImportedDefinition = { key, guid: source.guid, name: source.name, image: source.isImage,
     group: source.isGroup,
     alwaysFaceCamera: source.alwaysFacesCamera, shadowsFaceSun: source.shadowsFaceSun,
-    solids: [], sheets: [], edges: [], curves: [], sectionPlanes: [], guides: [], dimensions: [], texts: convertTexts(source, warn, uv.materials), instances: [] };
+    solids: [], sheets: [], edges: [], curves: [], sectionPlanes: [], guides: [], dimensions: [], texts: convertTexts(source, warn, uv.materials, fonts), instances: [] };
   if (source.isImage) {
     const picture = pictureOf(source, uv);
     if (picture) result.picture = picture;
@@ -1161,11 +1167,13 @@ function convertAnnotations(source: Definition, result: ImportedDefinition, tall
  * as a view offset. Fonts, the material's color and the arrow come with the text. Text whose anchor
  * the reader does not resolve is reported and skipped.
  */
-function convertTexts(source: Definition, warn: (m: string) => void, materials: ReadonlyMap<number, ImportedMaterial>): ImportedText[] {
+function convertTexts(source: Definition, warn: (m: string) => void, materials: ReadonlyMap<number, ImportedMaterial>,
+  fonts: ReaderModel['fonts']): ImportedText[] {
   const texts: ImportedText[] = [];
   let skipped = 0;
   for (const text of source.texts as ReaderText[]) {
-    const font = text.font && text.font.name ? { family: text.font.name, sizePt: text.font.size > 0 ? text.font.size : 12, bold: text.font.bold, italic: text.font.italic } : null;
+    const face = text.font ?? (text.fontId !== undefined ? fonts?.get(text.fontId) : undefined);
+    const font = face?.name ? { family: face.name, sizePt: face.size > 0 ? face.size : 12, bold: face.bold, italic: face.italic } : null;
     const color = text.materialId != null ? materials.get(text.materialId)?.color : undefined;
     const arrow = text.arrowType != null ? TEXT_ARROWS[text.arrowType] : undefined;
     const common = { text: text.text, hidden: text.hidden, tag: text.layer ?? '', ...(font ? { font } : {}), ...(color ? { color: [...color] as Vec3 } : {}) };

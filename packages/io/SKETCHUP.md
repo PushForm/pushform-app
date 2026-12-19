@@ -15,21 +15,23 @@ The current dependency is still patched. See [the package manifest](package.json
 
 Prefer public values when available. Preserve explicit false, zero and absent settings separately. A saved style can differ from the model's current display. Keep scene overrides separate from both. Bound reads and decompression, and let usable geometry open when optional metadata is unavailable. Avoid dependencies on private OpenSKP modules or generated bundle offsets.
 
-## Migration branch
+## OpenSKP 1.11.0
 
-The branch pins OpenSKP 1.11.0 (Node 22.12 or newer). Its [temporary patch](../../patches/openskp@1.11.0.patch) has three parts.
+PushForm pins OpenSKP 1.11.0 (Node 22.12 or newer). The [temporary patch](../../patches/openskp@1.11.0.patch) covers these gaps.
 
 - Backports of JPEG quality handling (#949), radial dimension traversal (#956) and independent edges (#957). Remove each when a released build includes it.
 - The guide relationship and inline layer material fixes from [#961](https://github.com/iamahsanmehmood/openskp/pull/961) and [#962](https://github.com/iamahsanmehmood/openskp/pull/962). Check the release before carrying either forward.
 - Geometry metadata the 1.11 reader otherwise drops. Preserve the polygon flag on arc frames, the measuring axis on linear dimensions and the front and back texture projection directions on faces. The local adapter handles the different plane-axis conventions in classic and VFF records.
+- Scene parsing for SketchUp 5, older scene schemas and additional capture flags. Return the scene rendering record and active plane references for PushForm to interpret.
+- Annotation data and references. Resolve edge anchors for text and dimensions, preserve active planes per definition, and retain classic fonts and modern font and tag IDs.
 
-Recheck both module formats and declarations when refreshing the patch. The remaining migration work includes saved scene styles and cuts, annotations, tag folders and SketchUp 5. Keep the branch out of releases until these cases pass.
+When refreshing the patch, check the CommonJS and ES module builds against the same fixtures and verify both declaration files. The patch uses one line of diff context. Regenerate it against the published package and run a frozen install after updating the lockfile.
 
-The 1.11 writer generates blank documents with decimal inches at three places. The old template used architectural inches. The import tests check the new writer default and separately exercise architectural precision with a saved fixture. The parser now rejects truncated top-level model records. Test optional metadata recovery separately from that rejection.
+The 1.11 writer generates blank documents with decimal inches at three places. It also writes Verdana 10 pt for default text. The old template used architectural inches and Tahoma 8 pt. The import tests check the new writer default and separately exercise architectural precision with a saved fixture. The parser now rejects truncated top-level model records. Test optional metadata recovery separately from that rejection.
 
 ## Local metadata adapter
 
-[Model display settings and units](src/sketchupRendering.ts) are read at the [import boundary](src/sketchup.ts). PushForm uses public face colours, Color by Tag and working style items, and reads the missing current settings from the classic camera trailer or the modern model rendering record. Display and unit extraction share one additional inflation of `model.dat` on modern files. The fallback skips entries larger than 128 MiB expanded and leaves unsupported settings unspecified. Scene overrides remain separate.
+[Model display settings and units](src/sketchupRendering.ts) are read at the [import boundary](src/sketchup.ts). PushForm uses public face colours, Color by Tag and working style items, and reads the missing current settings from the classic camera trailer or the modern model rendering record. Display settings, units, the font table and the tag folder hierarchy share one additional inflation of `model.dat` on modern files. The fallback skips entries larger than 128 MiB expanded and leaves unsupported settings unspecified. Scene overrides use each page’s own rendering record and capture flags. A scene that omits section cuts preserves the current cuts. A scene with an empty saved selection clears them.
 
 The [adapter tests](src/sketchupRendering.test.ts) exercise this path even while the patched package is installed. Run `pnpm exec vitest run packages/io` for the full I/O suite and `pnpm exec tsc -b packages/io` to check types.
 

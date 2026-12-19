@@ -497,7 +497,7 @@ create policy pushform_own_update on storage.objects for update to authenticated
 drop policy if exists pushform_own_delete on storage.objects;
 create policy pushform_own_delete on storage.objects for delete to authenticated
   using ((storage.foldername(name))[1] = auth.uid()::text and (bucket_id = 'cloud-thumbnails'
-    or (bucket_id = 'cloud-files' and exists (select 1 from public.cloud_revisions r where r.blob_path = name and r.status = 'pending'))));
+    or (bucket_id = 'cloud-files' and exists (select 1 from public.cloud_revisions r where r.blob_path = storage.objects.name and r.status = 'pending'))));
 
 commit;
 

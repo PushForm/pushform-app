@@ -33,6 +33,22 @@ function mount(a: AppInstance, el: JSX.Element) {
 }
 
 describe('DisplayPanel', () => {
+  it('tracks projection through camera history and command search without the cube', () => {
+    const a = boot();
+    mount(a, <DisplayPanel />);
+    const perspective = screen.getByRole('radio', { name: 'Perspective' });
+    const parallel = screen.getByRole('radio', { name: 'Parallel Projection' });
+    expect(perspective).toHaveProperty('checked', true);
+    fireEvent.click(parallel);
+    expect(a.viewport.camera.getState().projection).toBe('parallel');
+    act(() => void a.commands.execute('camera.previous'));
+    expect(perspective).toHaveProperty('checked', true);
+    act(() => void a.commands.execute('camera.projection.parallel'));
+    expect(parallel).toHaveProperty('checked', true);
+    fireEvent.click(perspective);
+    expect(a.viewport.camera.getState().projection).toBe('perspective');
+  });
+
   it('enables recovery for the current hide history and for pre-hidden objects', () => {
     const a = boot();
     const id = addInstance(a, { hidden: true });

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useCameraProjection } from '../hooks/useCameraProjection';
 import { useTranslate } from '../language';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
@@ -35,11 +36,17 @@ const ROW_H = 24;
 export function ContextMenu({ x, y, refs, onClose }: ContextMenuProps): JSX.Element {
   const tr = useTranslate();
   const app = useApp();
+  const projection = useCameraProjection();
   const context = useEditContext();
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
   const items = [
-    ...contextMenu.itemsFor(app.document.doc.state, refs, { contextPath: context.path, activeToolId: app.toolManager.activeToolId, canPaste: modelClipboard.current !== null }),
+    ...contextMenu.itemsFor(app.document.doc.state, refs, {
+      contextPath: context.path,
+      activeToolId: app.toolManager.activeToolId,
+      canPaste: modelClipboard.current !== null,
+      parallelProjection: projection === 'parallel',
+    }),
     // Extensions' actions for the selection, each extension's under its own name.
     ...(refs.length ? selectionActionGroups(app.commands) : []),
   ];

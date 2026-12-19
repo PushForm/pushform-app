@@ -143,18 +143,6 @@ export function NavigationCube(): JSX.Element | null {
           />
         ))}
       </svg>
-      <select
-        className="pf-camera-projection"
-        aria-label={tr('Camera projection')}
-        value={cam.projection}
-        onChange={(event) => {
-          app.commands.tryExecute(`camera.projection.${event.currentTarget.value}`);
-          app.viewport.container?.focus();
-        }}
-      >
-        <option value="perspective">{tr('Perspective')}</option>
-        <option value="parallel">{tr('Parallel Projection')}</option>
-      </select>
     </div>
   );
 }

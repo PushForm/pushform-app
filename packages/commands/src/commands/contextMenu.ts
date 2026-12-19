@@ -482,7 +482,9 @@ function emptyItems(opts: ContextMenuOptions): ContextMenuItem[] {
   const items: ContextMenuItem[] = [
     { label: 'Paste In Place', command: MENU_COMMANDS.pasteInPlace, disabled: !opts.canPaste },
     { label: 'Select All', command: MENU_COMMANDS.selectAll, separator: true },
-    { label: 'Zoom Extents', command: MENU_COMMANDS.zoomExtents },
+    { label: 'Unhide Last', command: 'edit.unhideLast', separator: true },
+    { label: 'Unhide All', command: 'edit.unhideAll' },
+    { label: 'Zoom Extents', command: MENU_COMMANDS.zoomExtents, separator: true },
   ];
   if (opts.contextPath && opts.contextPath.length > 0) {
     items.push({ label: 'Exit Group', command: MENU_COMMANDS.contextExit, separator: true });

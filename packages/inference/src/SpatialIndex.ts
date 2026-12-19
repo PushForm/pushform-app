@@ -862,6 +862,7 @@ function buildBodyIndex(state: DocumentState, body: Body, path: readonly Id[], m
   const mesh = matrix ? transformMesh(matrix, body.mesh) : body.mesh;
   const triBVH = buildTriBVH(mesh);
 
+  const showHidden = showHiddenGeometry(state);
   const faces = new Map<FaceLocalId, WorldFace>();
   for (const f of body.faces.values()) {
     faces.set(f.id, {
@@ -869,11 +870,10 @@ function buildBodyIndex(state: DocumentState, body: Body, path: readonly Id[], m
       record: f,
       plane: matrix ? transformPlane(matrix, inverse, f.plane) : f.plane,
       loops: matrix ? f.loops.map((l) => l.map(xf)) : f.loops,
-      visible: !f.hidden && tagVisible(state, f.tagId),
+      visible: (showHidden || !f.hidden) && tagVisible(state, f.tagId),
     });
   }
 
-  const showHidden = showHiddenGeometry(state);
   const edges = new Map<EdgeKey, WorldEdge>();
   const segments: IndexedSegment[] = [];
   const endpointHash = new SpatialHash<EdgeKey>(MERGE_TOL);
@@ -973,7 +973,7 @@ function* buildSketchIndex(state: DocumentState, sketch: Sketch, path: readonly 
         loops,
         plane: matrix ? transformPlane(matrix, inverse, f.plane) : f.plane,
         inverse,
-        visible: !f.hidden && tagVisible(state, f.tagId),
+        visible: (showHidden || !f.hidden) && tagVisible(state, f.tagId),
       });
     } catch {
       // a face referencing missing edges is skipped rather than breaking picking

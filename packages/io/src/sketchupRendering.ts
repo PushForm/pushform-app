@@ -194,7 +194,7 @@ function cameraEnd(data: Uint8Array, version: number): number | null {
 
 // Only follow the model envelope. Scene rendering records share the inner
 // tag but are stored elsewhere. Never inflate textures or embedded models.
-function modelRenderingBody(bytes: Uint8Array): Uint8Array | null {
+function modelData(bytes: Uint8Array): Uint8Array | null {
   const zip = bytes.subarray(0, 4096).findIndex((v, i) =>
     v === 80 && bytes[i + 1] === 75 && bytes[i + 2] === 3 && bytes[i + 3] === 4);
   if (zip < 0) return null;
@@ -204,8 +204,10 @@ function modelRenderingBody(bytes: Uint8Array): Uint8Array | null {
     selected = true;
     return true;
   });
-  const data = Object.values(files)[0];
-  if (!data) return null;
+  return Object.values(files)[0] ?? null;
+}
+
+function modelRenderingBody(data: Uint8Array): Uint8Array | null {
   const view = new DataView(data.buffer, data.byteOffset, data.length);
   function child(start: number, end: number, tag: number): [number, number] | null {
     for (let p = start; p + 6 <= end;) {
@@ -223,17 +225,19 @@ function modelRenderingBody(bytes: Uint8Array): Uint8Array | null {
 }
 
 /** Read only settings absent from the reader API. Saved scenes have their own overrides. */
-export function sketchUpRendering(bytes: Uint8Array, model: Model) {
-  if (model.renderingOptions !== undefined && model.sectionDisplay !== undefined)
-    return { renderingOptions: model.renderingOptions, sectionDisplay: model.sectionDisplay };
+export function sketchUpMetadata(bytes: Uint8Array, model: Model) {
+  let unitsOptions: Record<string, number | boolean> | null = null;
   const version = Number(/^\{?(\d+)/.exec(model.version)?.[1]);
   let decoded: RenderingOptions | null = null;
   if (version >= 4 && version <= 20) {
+    unitsOptions = readUnitsOptions(bytes, true);
     decoded = classicRenderingOptions(bytes, cameraEnd(bytes, version), version);
   } else if (version >= 21) {
     const style = model.styles.find(s => s.workingCopy) ?? model.styles.find(s => s.active);
     try {
-      const body = modelRenderingBody(bytes);
+      const data = modelData(bytes);
+      if (data) unitsOptions = readUnitsOptions(data, false);
+      const body = data && modelRenderingBody(data);
       if (body) decoded = vffRenderingOptions(body, style);
     } catch {
       // Optional display data must not prevent opening geometry the reader recovered.
@@ -246,5 +250,64 @@ export function sketchUpRendering(bytes: Uint8Array, model: Model) {
   const { DisplaySectionPlanes: planes, DisplaySectionCuts: cuts } = options;
   const sectionDisplay = model.sectionDisplay !== undefined ? model.sectionDisplay :
     typeof planes === 'boolean' && typeof cuts === 'boolean' ? { planes, cuts } : null;
-  return { renderingOptions: Object.keys(options).length ? options : null, sectionDisplay };
+  return { unitsOptions, renderingOptions: Object.keys(options).length ? options : null, sectionDisplay };
+}
+
+
+function findSequence(bytes: Uint8Array, pattern: number[]): number {
+  for (let i = bytes.indexOf(pattern[0]!); i >= 0; i = bytes.indexOf(pattern[0]!, i + 1)) {
+    if (pattern.every((v, j) => bytes[i + j] === v)) return i;
+  }
+  return -1;
+}
+
+/** The model's "UnitsOptions" dictionary (LengthUnit, LengthFormat, LengthPrecision, AreaUnit, ...) as
+ * key -> number or boolean, or null when absent. Legacy files keep it as MFC strings with typed values;
+ * VFF model.dat keeps it as tagged records. */
+function readUnitsOptions(bytes: Uint8Array, legacy: boolean) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const name = Array.from('UnitsOptions', (c) => c.charCodeAt(0));
+  const out: Record<string, number | boolean> = Object.create(null);
+  let pos: number;
+  if (legacy) {
+    const at = findSequence(bytes, [255, 254, 255, name.length, ...name.flatMap((c) => [c, 0])]);
+    if (at < 0) return null;
+    pos = at + 4 + name.length * 2;
+    // Key (length-prefixed UTF-16), then a type byte: 4 int32, 6 float64, 7 bool; an empty key ends it.
+    while (pos + 4 <= bytes.length && bytes[pos] === 255 && bytes[pos + 1] === 254 && bytes[pos + 2] === 255) {
+      const len = bytes[pos + 3]!;
+      if (len === 0 || len === 255 || pos + 5 + len * 2 > bytes.length) break;
+      const key = String.fromCharCode(...Array.from({ length: len }, (_, i) => view.getUint16(pos + 4 + i * 2, true)));
+      pos += 4 + len * 2;
+      const type = bytes[pos++];
+      if (type === 4 && pos + 4 <= bytes.length) { out[key] = view.getInt32(pos, true); pos += 4; }
+      else if (type === 6 && pos + 8 <= bytes.length) { out[key] = view.getFloat64(pos, true); pos += 8; }
+      else if (type === 7 && pos + 1 <= bytes.length) { out[key] = bytes[pos] !== 0; pos += 1; }
+      else break;
+    }
+  } else {
+    const at = findSequence(bytes, [171, 97, name.length, 0, 0, 0, ...name, 172, 97]);
+    if (at < 0 || at + 12 + name.length > bytes.length) return null;
+    pos = at + 8 + name.length;
+    const end = pos + 4 + view.getUint32(pos, true);
+    if (end > bytes.length) return null;
+    pos += 4;
+    // 0x61ad key (length-prefixed ASCII), then 0x38a4 value wrapper holding 0x38a7 int32, 0x38a9 float64 or 0x38aa bool.
+    while (pos + 6 <= end && bytes[pos] === 173 && bytes[pos + 1] === 97) {
+      const len = view.getUint32(pos + 2, true);
+      if (len > 256 || pos + 12 + len > end) break;
+      const key = String.fromCharCode(...bytes.subarray(pos + 6, pos + 6 + len));
+      pos += 6 + len;
+      if (bytes[pos] !== 164 || bytes[pos + 1] !== 56) break;
+      const inner = pos + 6;
+      pos = inner + view.getUint32(pos + 2, true);
+      // The wrapper must hold at least the value's 2-byte tag (a truncated record ends the dictionary).
+      if (pos > end || inner + 2 > pos) break;
+      const tag = view.getUint16(inner, true);
+      if (tag === 14503 && inner + 10 <= pos) out[key] = view.getInt32(inner + 6, true);
+      else if (tag === 14505 && inner + 14 <= pos) out[key] = view.getFloat64(inner + 6, true);
+      else if (tag === 14506 && inner + 7 <= pos) out[key] = bytes[inner + 6] !== 0;
+    }
+  }
+  return Object.keys(out).length ? out : null;
 }

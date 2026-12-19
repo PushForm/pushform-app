@@ -23,7 +23,7 @@ This generated fixture provides analytic checks, not independent proof of compat
 - A `Sheet` component, a 2 × 1 m face (2 m²), placed twice on `Dotted`, at (3, 0, 0) m and (3, 2, 0) m.
 - A 3 m loose edge on `Plain` from (0, 5, 0) to (3, 5, 0) m.
 
-SketchUp 2019 added dashed line styles to tags. Each tag record then ends with a reference to its `CCustomLineStyle`, which OpenSKP 1.3.0 cannot read; PushForm's patch (`patches/openskp@1.3.0.patch`) adds it. Without the patch neither file opens.
+SketchUp 2019 added dashed line styles to tags. Each tag record then ends with a reference to its `CCustomLineStyle`, which OpenSKP 1.11.0 reads directly. These fixtures guard against losing the records after the line style.
 
 ## Saved scenes (SketchUp 2027 format)
 

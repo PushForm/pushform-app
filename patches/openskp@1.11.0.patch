@@ -1,0 +1,876 @@
+diff --git a/dist/index.d.mts b/dist/index.d.mts
+index 164f0d4..2e0563f 100644
+--- a/dist/index.d.mts
++++ b/dist/index.d.mts
+@@ -370,6 +370,8 @@ interface GeometryBuilderFace {
+     backMaterialId?: number | null;
+     uvTransform?: number[] | null;
+     uvTransformBack?: number[] | null;
++    uvProjection?: number[] | null;
++    uvProjectionBack?: number[] | null;
+     uvProjected?: boolean;
+     uvProjectedBack?: boolean;
+     hidden?: boolean;
+@@ -383,6 +385,7 @@ interface GeometryBuilderFace {
+  * `center + cos(t) * xAxis + sin(t) * yAxis` for `t` from `startAngle` to
+  * `endAngle`. */
+ interface ArcFrame {
++    polygon?: boolean;
+     center: [number, number, number];
+     normal: [number, number, number];
+     xAxis: [number, number, number];
+@@ -444,6 +447,7 @@ declare class GeometryBuilder {
+         offset?: number;
+         planeX?: [number, number, number] | null;
+         normal?: [number, number, number] | null;
++        alignment?: number;
+         offsetVector?: [number, number, number] | null;
+     }[];
+     constructionLines: {
+@@ -502,6 +506,7 @@ interface ParsedDefinition {
+         offset?: number;
+         planeX?: [number, number, number] | null;
+         normal?: [number, number, number] | null;
++        alignment?: number;
+         offsetVector?: [number, number, number] | null;
+     }[];
+     constructionLines?: {
+@@ -549,6 +554,7 @@ interface RawDimension {
+     offset: number;
+     planeX: [number, number, number] | null;
+     normal: [number, number, number] | null;
++    alignment?: number;
+     offsetVector?: [number, number, number] | null;
+     layer?: string;
+     materialId?: number | null;
+@@ -694,6 +700,7 @@ interface Dimension {
+     /** Historical name: for a VFF dimension this is tag 5BD0, the plane's X axis; for a legacy dimension this is the plane normal, or null. */
+     normal: [number, number, number] | null;
+     /** Explicit offset vector (inches) for legacy or VFF dimensions constrained to a plane axis, preserving the side of the line independently of endpoint ordering, or null. */
++    alignment?: number;
+     offsetVector?: [number, number, number] | null;
+     /** Explicit tag name, or empty string for the default tag (Layer0). */
+     layer?: string;
+@@ -902,6 +909,7 @@ interface Edge {
+  * definition's local space, like {@link Vertex.x}.
+  */
+ interface ArcCurve {
++    polygon?: boolean;
+     center: [number, number, number];
+     /** Unit normal of the arc's plane. */
+     normal: [number, number, number];
+@@ -2455,6 +2463,8 @@ declare class ArchiveWriter {
+     /** Write a partial (open) arc as a chain of straight CEdge records - no
+      * face. Returns how many new root-entity-list slots were consumed. */
+     writeArc(points: readonly Point3[], vertexSlots: Map<string, number>, edgeRegistry: Map<string, [number, number]>, curveParams: CurveParams, hiddenEdges?: boolean, softEdges?: boolean, smoothEdges?: boolean): number;
++    /** Write independent edges without assigning a curve to the chain. */
++    writeEdges(points: readonly Point3[], vertexSlots: Map<string, number>, edgeRegistry: Map<string, [number, number]>, options: AddPolylineOptions): number;
+     /** Write a freeform polyline curve - a chain of straight CEdge records
+      * connecting `points` in order, all sharing one CCurve grouping, no
+      * face. Returns how many new root-entity-list slots were consumed. */
+@@ -2657,6 +2667,8 @@ declare class ComponentDefinitionBuilder {
+     addFace(points: readonly Point3[], options?: AddFaceOptions): void;
+     addCircle(center: Point3, normal: Point3, radius: number, options?: AddCircleOptions): void;
+     addArc(center: Point3, normal: Point3, radius: number, startAngle: number, endAngle: number, options?: AddArcOptions): void;
++    /** Join consecutive points without creating a curve. Existing edges keep their flags and layer. */
++    addEdges(points: readonly Point3[], options?: AddPolylineOptions): void;
+     addPolyline(points: readonly Point3[], options?: AddPolylineOptions): void;
+     addConstructionLine(point: Point3, options?: AddConstructionLineOptions): void;
+     addConstructionPoint(position: Point3, options?: GuideOptions): void;
+@@ -2874,6 +2886,8 @@ declare class SkpBuilder {
+      * only, no face. `startAngle`/`endAngle` (radians) measure the sweep
+      * from an arbitrary but fixed reference direction in the arc's plane. */
+     addArc(center: Point3, normal: Point3, radius: number, startAngle: number, endAngle: number, options?: AddArcOptions): void;
++    /** Join consecutive points without creating a curve. Existing edges keep their flags and layer. */
++    addEdges(points: readonly Point3[], options?: AddPolylineOptions): void;
+     /** Add one freeform polyline curve - a chain of straight edges grouped
+      * into one genuine SketchUp "Curve" entity, no face. */
+     addPolyline(points: readonly Point3[], options?: AddPolylineOptions): void;
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index 164f0d4..2e0563f 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -370,6 +370,8 @@ interface GeometryBuilderFace {
+     backMaterialId?: number | null;
+     uvTransform?: number[] | null;
+     uvTransformBack?: number[] | null;
++    uvProjection?: number[] | null;
++    uvProjectionBack?: number[] | null;
+     uvProjected?: boolean;
+     uvProjectedBack?: boolean;
+     hidden?: boolean;
+@@ -383,6 +385,7 @@ interface GeometryBuilderFace {
+  * `center + cos(t) * xAxis + sin(t) * yAxis` for `t` from `startAngle` to
+  * `endAngle`. */
+ interface ArcFrame {
++    polygon?: boolean;
+     center: [number, number, number];
+     normal: [number, number, number];
+     xAxis: [number, number, number];
+@@ -444,6 +447,7 @@ declare class GeometryBuilder {
+         offset?: number;
+         planeX?: [number, number, number] | null;
+         normal?: [number, number, number] | null;
++        alignment?: number;
+         offsetVector?: [number, number, number] | null;
+     }[];
+     constructionLines: {
+@@ -502,6 +506,7 @@ interface ParsedDefinition {
+         offset?: number;
+         planeX?: [number, number, number] | null;
+         normal?: [number, number, number] | null;
++        alignment?: number;
+         offsetVector?: [number, number, number] | null;
+     }[];
+     constructionLines?: {
+@@ -549,6 +554,7 @@ interface RawDimension {
+     offset: number;
+     planeX: [number, number, number] | null;
+     normal: [number, number, number] | null;
++    alignment?: number;
+     offsetVector?: [number, number, number] | null;
+     layer?: string;
+     materialId?: number | null;
+@@ -694,6 +700,7 @@ interface Dimension {
+     /** Historical name: for a VFF dimension this is tag 5BD0, the plane's X axis; for a legacy dimension this is the plane normal, or null. */
+     normal: [number, number, number] | null;
+     /** Explicit offset vector (inches) for legacy or VFF dimensions constrained to a plane axis, preserving the side of the line independently of endpoint ordering, or null. */
++    alignment?: number;
+     offsetVector?: [number, number, number] | null;
+     /** Explicit tag name, or empty string for the default tag (Layer0). */
+     layer?: string;
+@@ -902,6 +909,7 @@ interface Edge {
+  * definition's local space, like {@link Vertex.x}.
+  */
+ interface ArcCurve {
++    polygon?: boolean;
+     center: [number, number, number];
+     /** Unit normal of the arc's plane. */
+     normal: [number, number, number];
+@@ -2455,6 +2463,8 @@ declare class ArchiveWriter {
+     /** Write a partial (open) arc as a chain of straight CEdge records - no
+      * face. Returns how many new root-entity-list slots were consumed. */
+     writeArc(points: readonly Point3[], vertexSlots: Map<string, number>, edgeRegistry: Map<string, [number, number]>, curveParams: CurveParams, hiddenEdges?: boolean, softEdges?: boolean, smoothEdges?: boolean): number;
++    /** Write independent edges without assigning a curve to the chain. */
++    writeEdges(points: readonly Point3[], vertexSlots: Map<string, number>, edgeRegistry: Map<string, [number, number]>, options: AddPolylineOptions): number;
+     /** Write a freeform polyline curve - a chain of straight CEdge records
+      * connecting `points` in order, all sharing one CCurve grouping, no
+      * face. Returns how many new root-entity-list slots were consumed. */
+@@ -2657,6 +2667,8 @@ declare class ComponentDefinitionBuilder {
+     addFace(points: readonly Point3[], options?: AddFaceOptions): void;
+     addCircle(center: Point3, normal: Point3, radius: number, options?: AddCircleOptions): void;
+     addArc(center: Point3, normal: Point3, radius: number, startAngle: number, endAngle: number, options?: AddArcOptions): void;
++    /** Join consecutive points without creating a curve. Existing edges keep their flags and layer. */
++    addEdges(points: readonly Point3[], options?: AddPolylineOptions): void;
+     addPolyline(points: readonly Point3[], options?: AddPolylineOptions): void;
+     addConstructionLine(point: Point3, options?: AddConstructionLineOptions): void;
+     addConstructionPoint(position: Point3, options?: GuideOptions): void;
+@@ -2874,6 +2886,8 @@ declare class SkpBuilder {
+      * only, no face. `startAngle`/`endAngle` (radians) measure the sweep
+      * from an arbitrary but fixed reference direction in the arc's plane. */
+     addArc(center: Point3, normal: Point3, radius: number, startAngle: number, endAngle: number, options?: AddArcOptions): void;
++    /** Join consecutive points without creating a curve. Existing edges keep their flags and layer. */
++    addEdges(points: readonly Point3[], options?: AddPolylineOptions): void;
+     /** Add one freeform polyline curve - a chain of straight edges grouped
+      * into one genuine SketchUp "Curve" entity, no face. */
+     addPolyline(points: readonly Point3[], options?: AddPolylineOptions): void;
+diff --git a/dist/index.js b/dist/index.js
+index 42e1a0d..da47a8e 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -1465,7 +1465,7 @@ function findFlat(seq, tag) {
+   }
+   return null;
+ }
+-function extractUvTransforms(dc05Payload) {
++function extractUvTransforms(dc05Payload, projection) {
+   const dd05 = findFlat(tlvFlat(dc05Payload), "DD05");
+   if (dd05 === null) return [null, null];
+   const b136 = findFlat(tlvFlat(dd05), "B136");
+@@ -1482,7 +1482,13 @@ function extractUvTransforms(dc05Payload) {
+     if (side !== null) {
+       const t1327 = findFlat(tlvFlat(side), "1327");
+       if (t1327 !== null) {
+-        const t1527 = findFlat(tlvFlat(t1327), "1527");
++        const fields = tlvFlat(t1327);
++        const flags = findFlat(fields, "1427");
++        const direction = findFlat(fields, "1627");
++        if (projection && flags && flags.length >= 4 && flags[0] & 2 && direction?.length === 24) {
++          projection[result.length] = [0, 8, 16].map((at) => readF64(direction, at));
++        }
++        const t1527 = findFlat(fields, "1527");
+         if (t1527 !== null && t1527.length === 72) {
+           mat = [];
+           for (let i = 0; i < 9; i++) {
+@@ -1540,6 +1546,7 @@ function extractGeometryFromNodes(elements, builder, options) {
+         if (curveId !== null) {
+           const f = (i) => readF64(arc.payload, i * 8);
+           builder.arcCurves.set(curveId, {
++            polygon: findChildTag(curve.children, "3A4A")?.payload[0] === 1,
+             center: [f(0), f(1), f(2)],
+             normal: [f(3), f(4), f(5)],
+             xAxis: [f(7), f(8), f(9)],
+@@ -1597,6 +1604,7 @@ function extractGeometryFromNodes(elements, builder, options) {
+         }
+         let faceMatId = null;
+         let faceLayerId = null;
++        const projection = [null, null];
+         let uvFront = null;
+         let uvBack = null;
+         let faceHidden = false;
+@@ -1613,7 +1621,7 @@ function extractGeometryFromNodes(elements, builder, options) {
+           }
+           const dc05 = d007.children.find((c) => c.tag === "DC05");
+           if (dc05) {
+-            [uvFront, uvBack] = extractUvTransforms(dc05.payload);
++            [uvFront, uvBack] = extractUvTransforms(dc05.payload, projection);
+             if (findFlat(tlvFlat(dc05.payload), "DD05") !== null) {
+               const dicts = extractAttributeDictionaries(d007, options);
+               if (Object.keys(dicts).length > 0) {
+@@ -1638,6 +1646,10 @@ function extractGeometryFromNodes(elements, builder, options) {
+           backMaterialId: backMatId,
+           uvTransform: uvFront,
+           uvTransformBack: uvBack,
++          uvProjection: projection[0],
++          uvProjectionBack: projection[1],
++          uvProjected: !!projection[0],
++          uvProjectedBack: !!projection[1],
+           hidden: faceHidden,
+           layerId: faceLayerId,
+           attributeDicts: faceAttrDicts
+@@ -3185,6 +3197,7 @@ function buildDefinition(id, d, layerIdToName) {
+     const radius = Math.hypot(f.xAxis[0], f.xAxis[1], f.xAxis[2]);
+     const sweep = ((f.endAngle - f.startAngle) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+     arcs.set(curveId, {
++      polygon: f.polygon,
+       center: [...f.center],
+       normal: [...f.normal],
+       xAxis: [...f.xAxis],
+@@ -3203,6 +3216,8 @@ function buildDefinition(id, d, layerIdToName) {
+     backMaterialId: fData.backMaterialId ?? null,
+     uvTransform: fData.uvTransform ?? null,
+     uvTransformBack: fData.uvTransformBack ?? null,
++    uvProjection: fData.uvProjection ?? null,
++    uvProjectionBack: fData.uvProjectionBack ?? null,
+     uvProjected: fData.uvProjected ?? false,
+     uvProjectedBack: fData.uvProjectedBack ?? false,
+     hidden: fData.hidden ?? false,
+@@ -3253,6 +3268,7 @@ function buildDefinition(id, d, layerIdToName) {
+     offset: dim.offset ?? 0,
+     planeX: dim.planeX ?? null,
+     normal: dim.normal ?? null,
++    alignment: dim.alignment,
+     offsetVector: dim.offsetVector ?? null,
+     layer: resolveAnnotationLayer(dim.layer, dim.layerId, layerIdToName),
+     materialId: dim.materialId ?? null
+@@ -8324,7 +8340,7 @@ var Archive = class {
+     if (name === "CComponentDefinition" && value && this.onDefinitionDone) {
+       this.onDefinitionDone(slot, value);
+     }
+-    if (name === "CDimensionLinear" || name === "CText") {
++    if (name === "CDimensionLinear" || name === "CDimensionRadial" || name === "CText") {
+       this.annotWatermark = this.nextSlot;
+     }
+     return [slot, name, value];
+@@ -8521,7 +8537,7 @@ var Archive = class {
+     return [slot, ent[1], ent[2]];
+   }
+ };
+-function preamble(ar, r) {
++function preamble(ar, r, pidSlot = ar.currentObjSlot) {
+   const [attrsSlot, , attrs] = ar.readObject(r, "CAttributeContainer");
+   let pid = 0;
+   if (ar.hasPid) {
+@@ -8532,8 +8548,8 @@ function preamble(ar, r) {
+       }
+     }
+   }
+-  if (pid !== 0 && ar.currentObjSlot !== null && !ar.pids.has(ar.currentObjSlot)) {
+-    ar.pids.set(ar.currentObjSlot, pid);
++  if (pid !== 0 && pidSlot !== null && !ar.pids.has(pidSlot)) {
++    ar.pids.set(pidSlot, pid);
+   }
+   return { attrs, pid, attrsSlot };
+ }
+@@ -8617,11 +8633,13 @@ function readCurve(ar, r) {
+ function readArcCurve(ar, r) {
+   earlyPreamble(ar, r);
+   if (ar.ver < FIRST_V4) readCurveV3Edges(ar, r);
+-  r.raw(5);
++  const polygon = r.u8() === 1;
++  r.raw(4);
+   const v = r.f64s(14);
+   return {
+     k: "arccurve",
+     params: {
++      polygon,
+       center: [v[0], v[1], v[2]],
+       normal: [v[3], v[4], v[5]],
+       xAxis: [v[6], v[7], v[8]],
+@@ -8862,10 +8880,8 @@ function extractLegacyTypedAttributeDictionaries(attrs) {
+ function readLayer(ar, r) {
+   const pre = earlyPreamble(ar, r);
+   const name = r.utf16();
+-  const mid = [];
+-  while (mid.length < 8 && !bytesEqual2(r.peek(3), STR_MARKER)) {
+-    mid.push(r.raw(1)[0]);
+-  }
++  const hidden = r.u8();
++  if (ar.ver >= FIRST_V4) preamble(ar, r, null);
+   r.utf16();
+   const flags = r.u16();
+   if (flags & 255) {
+@@ -8873,7 +8889,7 @@ function readLayer(ar, r) {
+     r.raw(4);
+     const lineStyle2 = ar.readClayerLineStyle(r);
+     ar.skipClayerParentRef(ar.currentObjSlot);
+-    return { k: "layer", name, hidden: mid.length ? mid[0] : 0, rgba: tex.rgba, lineStyle: lineStyle2, attrs: pre.attrs };
++    return { k: "layer", name, hidden, rgba: tex.rgba, lineStyle: lineStyle2, attrs: pre.attrs };
+   }
+   const rgba = r.raw(4);
+   r.utf16();
+@@ -8881,7 +8897,7 @@ function readLayer(ar, r) {
+   const lineStyle = ar.readClayerLineStyle(r);
+   ar.skipClayerColourExt();
+   ar.skipClayerParentRef(ar.currentObjSlot);
+-  return { k: "layer", name, hidden: mid.length ? mid[0] : 0, rgba: Array.from(rgba), lineStyle, attrs: pre.attrs };
++  return { k: "layer", name, hidden, rgba: Array.from(rgba), lineStyle, attrs: pre.attrs };
+ }
+ function readCustomLineStyle(ar, r) {
+   earlyPreamble(ar, r);
+@@ -8972,6 +8988,9 @@ function readDib(ar, r) {
+     throw new LegacyParseError(`implausible dib length ${length} ${r.ctx()}`);
+   }
+   const data = r.raw(length);
++  if (subtype === 1 && ar.ver >= FIRST_DIB_OBJECT) {
++    r.u32();
++  }
+   return { k: "dib", subtype, data };
+ }
+ function readFtc(ar, r) {
+@@ -8992,6 +9011,8 @@ function readFtc(ar, r) {
+     back: ks.slice(12, 21),
+     front_pins: frontPins,
+     back_pins: backPins,
++    front_projection: fflags & 2 ? ks.slice(9, 12) : null,
++    back_projection: bflags & 2 ? ks.slice(21, 24) : null,
+     front_projected: Boolean(fflags & 2),
+     back_projected: Boolean(bflags & 2)
+   };
+@@ -9105,6 +9126,18 @@ function strictNextTag(ar, data, at, allowNull = true) {
+   }
+   return false;
+ }
++function startsRelationshipList(ar, data, at) {
++  if (at + 6 > data.length) return false;
++  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
++  const count = view.getUint32(at, true);
++  if (count === 0 || count > 1e5) return false;
++  const tag = view.getUint16(at + 4, true);
++  if (tag === 65535) {
++    return at + 10 <= data.length && view.getUint16(at + 8, true) === 13 && matchesAscii(data, at + 10, "CRelationship");
++  }
++  const slot = ar.classSlot.get("CRelationship");
++  return slot !== void 0 && tag === (32768 | slot);
++}
+ function readConstructionLine(ar, r) {
+   preamble(ar, r);
+   const db = drawbase(ar, r);
+@@ -9125,12 +9158,8 @@ function readConstructionLine(ar, r) {
+   if (k === null) {
+     const dflt = ar.ver === 17 ? 7 : 4;
+     const order = [dflt, ...[0, 4, 7].filter((c) => c !== dflt)];
+-    for (const cand of order) {
+-      if (strictNextTag(ar, r.data, r.pos + cand, false)) {
+-        k = cand;
+-        break;
+-      }
+-    }
++    k = order.find((cand) => startsRelationshipList(ar, r.data, r.pos + cand)) ?? null;
++    k ?? (k = order.find((cand) => strictNextTag(ar, r.data, r.pos + cand, false)) ?? null);
+     if (k === null) {
+       for (const cand of [4, 0, 7]) {
+         if (strictNextTag(ar, r.data, r.pos + cand, true)) {
+@@ -9187,6 +9216,17 @@ function readSkFont(ar, r) {
+   r.raw(ar.ver < FIRST_V4 ? 6 : 15);
+   return { k: "font" };
+ }
++function readDimRadial(ar, r) {
++  preamble(ar, r);
++  const db = drawbase(ar, r);
++  const text = r.utf16();
++  ar.readObject(r, "CSkFont");
++  r.raw(5);
++  ar.readObject(r);
++  r.f64s(2);
++  r.u8();
++  return { k: "dimradial", db, text };
++}
+ function readDimLinear(ar, r) {
+   preamble(ar, r);
+   const db = drawbase(ar, r);
+@@ -9263,6 +9303,7 @@ function readDimLinear(ar, r) {
+     planeX,
+     normal,
+     offsetVector,
++    alignment: axis,
+     connect: [c1, c2],
+     connections: [conn1, conn2],
+     paths: [path1, path2]
+@@ -9618,6 +9659,7 @@ var READERS = {
+   CSectionPlane: readSectionPlane,
+   CSkFont: readSkFont,
+   CDimensionLinear: readDimLinear,
++  CDimensionRadial: readDimRadial,
+   CText: readText,
+   CCustomLineStyle: readCustomLineStyle
+ };
+@@ -10783,6 +10825,8 @@ function fillBuilder(builder, ents, slots, pids, prebuilt, ar) {
+           if (cv && typeof cv === "object" && cv.k === "ftc") {
+             face.uvTransform = [...cv.front];
+             face.uvTransformBack = [...cv.back];
++            face.uvProjection = cv.front_projection;
++            face.uvProjectionBack = cv.back_projection;
+             face.uvProjected = cv.front_projected;
+             face.uvProjectedBack = cv.back_projected;
+             break;
+@@ -10883,6 +10927,7 @@ function fillBuilder(builder, ents, slots, pids, prebuilt, ar) {
+         offset: typeof v.offset === "number" ? v.offset : 0,
+         planeX: v.planeX ?? null,
+         normal: v.normal ?? null,
++        alignment: v.alignment,
+         offsetVector: v.offsetVector ?? null
+       });
+     } else if (k === "cline") {
+@@ -11800,6 +11845,7 @@ function parseOne5Bcc(modelData, j, id2pos, resolvePath) {
+     planeX,
+     normal,
+     offset,
++    alignment: axisB?.length === 4 ? readU32(axisB, 0) : void 0,
+     offsetVector,
+     layer,
+     materialId,
+@@ -12210,6 +12256,7 @@ function assignVffAnnotations(modelData, id2pos, rootBuilder, defsDict, worldDim
+         offset: dim.offset,
+         planeX: dim.planeX,
+         normal: dim.normal,
++        alignment: dim.alignment,
+         offsetVector: dim.offsetVector ?? null
+       });
+     }
+@@ -24133,6 +24180,22 @@ var ArchiveWriter = class _ArchiveWriter {
+     );
+     return newEntities;
+   }
++  /** Write independent edges without assigning a curve to the chain. */
++  writeEdges(points, vertexSlots, edgeRegistry, options) {
++    const [, , newEntities] = this.writeEdgeChain(
++      points,
++      vertexSlots,
++      edgeRegistry,
++      options.closed ?? false,
++      options.hiddenEdges,
++      options.softEdges,
++      options.smoothEdges,
++      void 0,
++      void 0,
++      options.layer
++    );
++    return newEntities;
++  }
+   /** Write a freeform polyline curve - a chain of straight CEdge records
+    * connecting `points` in order, all sharing one CCurve grouping, no
+    * face. Returns how many new root-entity-list slots were consumed. */
+@@ -24680,6 +24743,20 @@ var ComponentDefinitionBuilder = class {
+       options.smoothEdges ?? false
+     );
+   }
++  /** Join consecutive points without creating a curve. Existing edges keep their flags and layer. */
++  addEdges(points, options = {}) {
++    this.checkWritable("edges");
++    this._skp._checkLayerHandle(options.layer);
++    const pts = finitePoints(points, "edge");
++    if (pts.length < 2) throw new SkpWriteError("edges need at least 2 points");
++    const added = this._skp._definitionWriter().writeEdges(
++      pts,
++      this.vertexSlots,
++      this.edgeRegistry,
++      options
++    );
++    this.newEntityCount += added;
++  }
+   addPolyline(points, options = {}) {
+     this.checkWritable("polylines");
+     this._skp._checkLayerHandle(options.layer);
+@@ -25483,6 +25560,21 @@ var SkpBuilder = class {
+     );
+     this.faceCount += 1;
+   }
++  /** Join consecutive points without creating a curve. Existing edges keep their flags and layer. */
++  addEdges(points, options = {}) {
++    this._checkLayerHandle(options.layer);
++    const pts = finitePoints(points, "edge");
++    if (pts.length < 2) throw new SkpWriteError("edges need at least 2 points");
++    this.ensureGeometryWriter();
++    const added = this.geometryWriter.writeEdges(
++      pts,
++      this.vertexSlots,
++      this.edgeRegistry,
++      options
++    );
++    this.newEntityCount += added;
++    if (added > 0) this.faceCount += 1;
++  }
+   /** Add one freeform polyline curve - a chain of straight edges grouped
+    * into one genuine SketchUp "Curve" entity, no face. */
+   addPolyline(points, options = {}) {
+diff --git a/dist/index.mjs b/dist/index.mjs
+index f339746..07d916d 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -1328,7 +1328,7 @@ function findFlat(seq, tag) {
+   }
+   return null;
+ }
+-function extractUvTransforms(dc05Payload) {
++function extractUvTransforms(dc05Payload, projection) {
+   const dd05 = findFlat(tlvFlat(dc05Payload), "DD05");
+   if (dd05 === null) return [null, null];
+   const b136 = findFlat(tlvFlat(dd05), "B136");
+@@ -1345,7 +1345,13 @@ function extractUvTransforms(dc05Payload) {
+     if (side !== null) {
+       const t1327 = findFlat(tlvFlat(side), "1327");
+       if (t1327 !== null) {
+-        const t1527 = findFlat(tlvFlat(t1327), "1527");
++        const fields = tlvFlat(t1327);
++        const flags = findFlat(fields, "1427");
++        const direction = findFlat(fields, "1627");
++        if (projection && flags && flags.length >= 4 && flags[0] & 2 && direction?.length === 24) {
++          projection[result.length] = [0, 8, 16].map((at) => readF64(direction, at));
++        }
++        const t1527 = findFlat(fields, "1527");
+         if (t1527 !== null && t1527.length === 72) {
+           mat = [];
+           for (let i = 0; i < 9; i++) {
+@@ -1403,6 +1409,7 @@ function extractGeometryFromNodes(elements, builder, options) {
+         if (curveId !== null) {
+           const f = (i) => readF64(arc.payload, i * 8);
+           builder.arcCurves.set(curveId, {
++            polygon: findChildTag(curve.children, "3A4A")?.payload[0] === 1,
+             center: [f(0), f(1), f(2)],
+             normal: [f(3), f(4), f(5)],
+             xAxis: [f(7), f(8), f(9)],
+@@ -1460,6 +1467,7 @@ function extractGeometryFromNodes(elements, builder, options) {
+         }
+         let faceMatId = null;
+         let faceLayerId = null;
++        const projection = [null, null];
+         let uvFront = null;
+         let uvBack = null;
+         let faceHidden = false;
+@@ -1476,7 +1484,7 @@ function extractGeometryFromNodes(elements, builder, options) {
+           }
+           const dc05 = d007.children.find((c) => c.tag === "DC05");
+           if (dc05) {
+-            [uvFront, uvBack] = extractUvTransforms(dc05.payload);
++            [uvFront, uvBack] = extractUvTransforms(dc05.payload, projection);
+             if (findFlat(tlvFlat(dc05.payload), "DD05") !== null) {
+               const dicts = extractAttributeDictionaries(d007, options);
+               if (Object.keys(dicts).length > 0) {
+@@ -1501,6 +1509,10 @@ function extractGeometryFromNodes(elements, builder, options) {
+           backMaterialId: backMatId,
+           uvTransform: uvFront,
+           uvTransformBack: uvBack,
++          uvProjection: projection[0],
++          uvProjectionBack: projection[1],
++          uvProjected: !!projection[0],
++          uvProjectedBack: !!projection[1],
+           hidden: faceHidden,
+           layerId: faceLayerId,
+           attributeDicts: faceAttrDicts
+@@ -3048,6 +3060,7 @@ function buildDefinition(id, d, layerIdToName) {
+     const radius = Math.hypot(f.xAxis[0], f.xAxis[1], f.xAxis[2]);
+     const sweep = ((f.endAngle - f.startAngle) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+     arcs.set(curveId, {
++      polygon: f.polygon,
+       center: [...f.center],
+       normal: [...f.normal],
+       xAxis: [...f.xAxis],
+@@ -3066,6 +3079,8 @@ function buildDefinition(id, d, layerIdToName) {
+     backMaterialId: fData.backMaterialId ?? null,
+     uvTransform: fData.uvTransform ?? null,
+     uvTransformBack: fData.uvTransformBack ?? null,
++    uvProjection: fData.uvProjection ?? null,
++    uvProjectionBack: fData.uvProjectionBack ?? null,
+     uvProjected: fData.uvProjected ?? false,
+     uvProjectedBack: fData.uvProjectedBack ?? false,
+     hidden: fData.hidden ?? false,
+@@ -3116,6 +3131,7 @@ function buildDefinition(id, d, layerIdToName) {
+     offset: dim.offset ?? 0,
+     planeX: dim.planeX ?? null,
+     normal: dim.normal ?? null,
++    alignment: dim.alignment,
+     offsetVector: dim.offsetVector ?? null,
+     layer: resolveAnnotationLayer(dim.layer, dim.layerId, layerIdToName),
+     materialId: dim.materialId ?? null
+@@ -8187,7 +8203,7 @@ var Archive = class {
+     if (name === "CComponentDefinition" && value && this.onDefinitionDone) {
+       this.onDefinitionDone(slot, value);
+     }
+-    if (name === "CDimensionLinear" || name === "CText") {
++    if (name === "CDimensionLinear" || name === "CDimensionRadial" || name === "CText") {
+       this.annotWatermark = this.nextSlot;
+     }
+     return [slot, name, value];
+@@ -8384,7 +8400,7 @@ var Archive = class {
+     return [slot, ent[1], ent[2]];
+   }
+ };
+-function preamble(ar, r) {
++function preamble(ar, r, pidSlot = ar.currentObjSlot) {
+   const [attrsSlot, , attrs] = ar.readObject(r, "CAttributeContainer");
+   let pid = 0;
+   if (ar.hasPid) {
+@@ -8395,8 +8411,8 @@ function preamble(ar, r) {
+       }
+     }
+   }
+-  if (pid !== 0 && ar.currentObjSlot !== null && !ar.pids.has(ar.currentObjSlot)) {
+-    ar.pids.set(ar.currentObjSlot, pid);
++  if (pid !== 0 && pidSlot !== null && !ar.pids.has(pidSlot)) {
++    ar.pids.set(pidSlot, pid);
+   }
+   return { attrs, pid, attrsSlot };
+ }
+@@ -8480,11 +8496,13 @@ function readCurve(ar, r) {
+ function readArcCurve(ar, r) {
+   earlyPreamble(ar, r);
+   if (ar.ver < FIRST_V4) readCurveV3Edges(ar, r);
+-  r.raw(5);
++  const polygon = r.u8() === 1;
++  r.raw(4);
+   const v = r.f64s(14);
+   return {
+     k: "arccurve",
+     params: {
++      polygon,
+       center: [v[0], v[1], v[2]],
+       normal: [v[3], v[4], v[5]],
+       xAxis: [v[6], v[7], v[8]],
+@@ -8725,10 +8743,8 @@ function extractLegacyTypedAttributeDictionaries(attrs) {
+ function readLayer(ar, r) {
+   const pre = earlyPreamble(ar, r);
+   const name = r.utf16();
+-  const mid = [];
+-  while (mid.length < 8 && !bytesEqual2(r.peek(3), STR_MARKER)) {
+-    mid.push(r.raw(1)[0]);
+-  }
++  const hidden = r.u8();
++  if (ar.ver >= FIRST_V4) preamble(ar, r, null);
+   r.utf16();
+   const flags = r.u16();
+   if (flags & 255) {
+@@ -8736,7 +8752,7 @@ function readLayer(ar, r) {
+     r.raw(4);
+     const lineStyle2 = ar.readClayerLineStyle(r);
+     ar.skipClayerParentRef(ar.currentObjSlot);
+-    return { k: "layer", name, hidden: mid.length ? mid[0] : 0, rgba: tex.rgba, lineStyle: lineStyle2, attrs: pre.attrs };
++    return { k: "layer", name, hidden, rgba: tex.rgba, lineStyle: lineStyle2, attrs: pre.attrs };
+   }
+   const rgba = r.raw(4);
+   r.utf16();
+@@ -8744,7 +8760,7 @@ function readLayer(ar, r) {
+   const lineStyle = ar.readClayerLineStyle(r);
+   ar.skipClayerColourExt();
+   ar.skipClayerParentRef(ar.currentObjSlot);
+-  return { k: "layer", name, hidden: mid.length ? mid[0] : 0, rgba: Array.from(rgba), lineStyle, attrs: pre.attrs };
++  return { k: "layer", name, hidden, rgba: Array.from(rgba), lineStyle, attrs: pre.attrs };
+ }
+ function readCustomLineStyle(ar, r) {
+   earlyPreamble(ar, r);
+@@ -8835,6 +8851,9 @@ function readDib(ar, r) {
+     throw new LegacyParseError(`implausible dib length ${length} ${r.ctx()}`);
+   }
+   const data = r.raw(length);
++  if (subtype === 1 && ar.ver >= FIRST_DIB_OBJECT) {
++    r.u32();
++  }
+   return { k: "dib", subtype, data };
+ }
+ function readFtc(ar, r) {
+@@ -8855,6 +8874,8 @@ function readFtc(ar, r) {
+     back: ks.slice(12, 21),
+     front_pins: frontPins,
+     back_pins: backPins,
++    front_projection: fflags & 2 ? ks.slice(9, 12) : null,
++    back_projection: bflags & 2 ? ks.slice(21, 24) : null,
+     front_projected: Boolean(fflags & 2),
+     back_projected: Boolean(bflags & 2)
+   };
+@@ -8968,6 +8989,18 @@ function strictNextTag(ar, data, at, allowNull = true) {
+   }
+   return false;
+ }
++function startsRelationshipList(ar, data, at) {
++  if (at + 6 > data.length) return false;
++  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
++  const count = view.getUint32(at, true);
++  if (count === 0 || count > 1e5) return false;
++  const tag = view.getUint16(at + 4, true);
++  if (tag === 65535) {
++    return at + 10 <= data.length && view.getUint16(at + 8, true) === 13 && matchesAscii(data, at + 10, "CRelationship");
++  }
++  const slot = ar.classSlot.get("CRelationship");
++  return slot !== void 0 && tag === (32768 | slot);
++}
+ function readConstructionLine(ar, r) {
+   preamble(ar, r);
+   const db = drawbase(ar, r);
+@@ -8988,12 +9021,8 @@ function readConstructionLine(ar, r) {
+   if (k === null) {
+     const dflt = ar.ver === 17 ? 7 : 4;
+     const order = [dflt, ...[0, 4, 7].filter((c) => c !== dflt)];
+-    for (const cand of order) {
+-      if (strictNextTag(ar, r.data, r.pos + cand, false)) {
+-        k = cand;
+-        break;
+-      }
+-    }
++    k = order.find((cand) => startsRelationshipList(ar, r.data, r.pos + cand)) ?? null;
++    k ?? (k = order.find((cand) => strictNextTag(ar, r.data, r.pos + cand, false)) ?? null);
+     if (k === null) {
+       for (const cand of [4, 0, 7]) {
+         if (strictNextTag(ar, r.data, r.pos + cand, true)) {
+@@ -9050,6 +9079,17 @@ function readSkFont(ar, r) {
+   r.raw(ar.ver < FIRST_V4 ? 6 : 15);
+   return { k: "font" };
+ }
++function readDimRadial(ar, r) {
++  preamble(ar, r);
++  const db = drawbase(ar, r);
++  const text = r.utf16();
++  ar.readObject(r, "CSkFont");
++  r.raw(5);
++  ar.readObject(r);
++  r.f64s(2);
++  r.u8();
++  return { k: "dimradial", db, text };
++}
+ function readDimLinear(ar, r) {
+   preamble(ar, r);
+   const db = drawbase(ar, r);
+@@ -9126,6 +9166,7 @@ function readDimLinear(ar, r) {
+     planeX,
+     normal,
+     offsetVector,
++    alignment: axis,
+     connect: [c1, c2],
+     connections: [conn1, conn2],
+     paths: [path1, path2]
+@@ -9481,6 +9522,7 @@ var READERS = {
+   CSectionPlane: readSectionPlane,
+   CSkFont: readSkFont,
+   CDimensionLinear: readDimLinear,
++  CDimensionRadial: readDimRadial,
+   CText: readText,
+   CCustomLineStyle: readCustomLineStyle
+ };
+@@ -10646,6 +10688,8 @@ function fillBuilder(builder, ents, slots, pids, prebuilt, ar) {
+           if (cv && typeof cv === "object" && cv.k === "ftc") {
+             face.uvTransform = [...cv.front];
+             face.uvTransformBack = [...cv.back];
++            face.uvProjection = cv.front_projection;
++            face.uvProjectionBack = cv.back_projection;
+             face.uvProjected = cv.front_projected;
+             face.uvProjectedBack = cv.back_projected;
+             break;
+@@ -10746,6 +10790,7 @@ function fillBuilder(builder, ents, slots, pids, prebuilt, ar) {
+         offset: typeof v.offset === "number" ? v.offset : 0,
+         planeX: v.planeX ?? null,
+         normal: v.normal ?? null,
++        alignment: v.alignment,
+         offsetVector: v.offsetVector ?? null
+       });
+     } else if (k === "cline") {
+@@ -11663,6 +11708,7 @@ function parseOne5Bcc(modelData, j, id2pos, resolvePath) {
+     planeX,
+     normal,
+     offset,
++    alignment: axisB?.length === 4 ? readU32(axisB, 0) : void 0,
+     offsetVector,
+     layer,
+     materialId,
+@@ -12073,6 +12119,7 @@ function assignVffAnnotations(modelData, id2pos, rootBuilder, defsDict, worldDim
+         offset: dim.offset,
+         planeX: dim.planeX,
+         normal: dim.normal,
++        alignment: dim.alignment,
+         offsetVector: dim.offsetVector ?? null
+       });
+     }
+@@ -23996,6 +24043,22 @@ var ArchiveWriter = class _ArchiveWriter {
+     );
+     return newEntities;
+   }
++  /** Write independent edges without assigning a curve to the chain. */
++  writeEdges(points, vertexSlots, edgeRegistry, options) {
++    const [, , newEntities] = this.writeEdgeChain(
++      points,
++      vertexSlots,
++      edgeRegistry,
++      options.closed ?? false,
++      options.hiddenEdges,
++      options.softEdges,
++      options.smoothEdges,
++      void 0,
++      void 0,
++      options.layer
++    );
++    return newEntities;
++  }
+   /** Write a freeform polyline curve - a chain of straight CEdge records
+    * connecting `points` in order, all sharing one CCurve grouping, no
+    * face. Returns how many new root-entity-list slots were consumed. */
+@@ -24543,6 +24606,20 @@ var ComponentDefinitionBuilder = class {
+       options.smoothEdges ?? false
+     );
+   }
++  /** Join consecutive points without creating a curve. Existing edges keep their flags and layer. */
++  addEdges(points, options = {}) {
++    this.checkWritable("edges");
++    this._skp._checkLayerHandle(options.layer);
++    const pts = finitePoints(points, "edge");
++    if (pts.length < 2) throw new SkpWriteError("edges need at least 2 points");
++    const added = this._skp._definitionWriter().writeEdges(
++      pts,
++      this.vertexSlots,
++      this.edgeRegistry,
++      options
++    );
++    this.newEntityCount += added;
++  }
+   addPolyline(points, options = {}) {
+     this.checkWritable("polylines");
+     this._skp._checkLayerHandle(options.layer);
+@@ -25346,6 +25423,21 @@ var SkpBuilder = class {
+     );
+     this.faceCount += 1;
+   }
++  /** Join consecutive points without creating a curve. Existing edges keep their flags and layer. */
++  addEdges(points, options = {}) {
++    this._checkLayerHandle(options.layer);
++    const pts = finitePoints(points, "edge");
++    if (pts.length < 2) throw new SkpWriteError("edges need at least 2 points");
++    this.ensureGeometryWriter();
++    const added = this.geometryWriter.writeEdges(
++      pts,
++      this.vertexSlots,
++      this.edgeRegistry,
++      options
++    );
++    this.newEntityCount += added;
++    if (added > 0) this.faceCount += 1;
++  }
+   /** Add one freeform polyline curve - a chain of straight edges grouped
+    * into one genuine SketchUp "Curve" entity, no face. */
+   addPolyline(points, options = {}) {

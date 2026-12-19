@@ -50,7 +50,7 @@ export interface MeshCorner { position: Vec3; normal: Vec3 | null; uv: Vec2 | nu
  */
 export interface MeshPolygon { corners: MeshCorner[]; material: number | null; smoothing?: number | undefined; keep?: boolean | undefined }
 /** What a line's edge carries besides its ends (DXF): the reader curve it is part of and its layer, by line index. */
-export interface MeshLineMeta { curve?: number; layer?: string }
+export interface MeshLineMeta { curveId?: number; layer?: string }
 export interface MeshGeometry { polygons: MeshPolygon[]; lines: [Vec3, Vec3][]; lineMeta?: (MeshLineMeta | undefined)[] }
 /** The texture placement of a reader face's two sides as the file's texture coordinates give it, and its normal then. */
 export interface MeshPlacement { normal: Vec3; front: ImportedUvMap | null; back: ImportedUvMap | null }
@@ -58,10 +58,16 @@ export interface MeshPlacement { normal: Vec3; front: ImportedUvMap | null; back
 export interface MeshCounts { degenerate: number; nonplanar: number; duplicates: number; turned: number }
 type ReaderDefinition = Definition & { isGroup: boolean };
 
+/** Reader fields with no counterpart in the converted mesh formats. */
+export function meshModelDefaults() {
+  return { camera: null, faceFrontColor: null, faceBackColor: null, colorByTag: false,
+    attributeDictionaries: {}, unreadRootEntities: 0 };
+}
+
 /** An empty reader definition: a group, a component, or (key -1) the model itself. */
 export function meshDefinition(key: number, name: string, isGroup: boolean): ReaderDefinition {
   return { id: key, guid: '', name, vertices: [], edges: [], faces: [], instances: [], sectionPlanes: [], texts: [], dimensions: [],
-    constructionLines: [], constructionPoints: [], isImage: false, alwaysFacesCamera: false, shadowsFaceSun: false, isGroup };
+    constructionLines: [], constructionPoints: [], arcs: new Map(), attributeDictionaries: {}, isImage: false, alwaysFacesCamera: false, shadowsFaceSun: false, isGroup };
 }
 
 /** A reader material from a color (0–1), opacity and texture image; the texture's tile size is set by `setTextureTileSizes`. */
@@ -126,8 +132,8 @@ export function groupedMeshModel(groups: { name: string; geometry: MeshGeometry 
     });
   }
   setTextureTileSizes(materials, placements, key => key === -1 ? root : definitions.get(key));
-  return { placements, meshParts, model: { version, definitions, root, layers: [], pages: [], scenesUnread: 0, dimensions: [],
-    materials, materialsById: new Map(materials.map(m => [m.id!, m])), styles: [], units: null, unitsOptions: null, sectionDisplay: null, renderingOptions: null } };
+  return { placements, meshParts, model: { version, definitions, root, layers: [], pages: [], ...meshModelDefaults(), dimensions: [],
+    materials, materialsById: new Map(materials.map(m => [m.id!, m])), styles: [], units: null } };
 }
 
 /** How a reader decides between faces and mesh parts: the triangle threshold and what the parts say they came from. */
@@ -550,7 +556,7 @@ export function buildMeshGeometry(def: Definition, source: MeshGeometry, counts:
     let id = edgeIds.get(key);
     if (id === undefined) {
       id = def.edges.length + 1; edgeIds.set(key, id);
-      def.edges.push({ id, v1Id: Math.min(a, b), v2Id: Math.max(a, b), soft: false, smooth: false, hidden: false });
+      def.edges.push({ id, v1Id: Math.min(a, b), v2Id: Math.max(a, b), soft: false, smooth: false, hidden: false, castsShadows: true });
     }
     return { edgeId: id, orientation: a < b ? 1 : 0 };
   };

@@ -8,8 +8,9 @@ import { createDocument, UndoStack } from '@pushform/model';
 import { DEFAULT_UNITS, formatLength, m4transformPoint, meshSignedVolume, v3dist, v3dot, type Mat4, type Vec3 } from '@pushform/core';
 import { meshTopologyProblems } from '@pushform/kernel';
 import { polygonArea, tessellateCurve } from '@pushform/geom';
+import { sketchUpMetadata } from './sketchupRendering';
 import { applySketchUpImport } from './sketchupDocument';
-import { isSketchUpModelFile, prepareSketchUp, readSketchUp, sketchUpDisplay, sketchUpTransform, sketchUpUnits } from './sketchup';
+import { type ReaderPage, type ReaderText, isSketchUpModelFile, prepareSketchUp, readSketchUp, sketchUpDisplay, sketchUpTransform, sketchUpUnits } from './sketchup';
 import { decodeModelDocument, encodeModelDocument, modelJson } from './modelFile';
 import { encodePng } from './png';
 import { readSketchUpInWorker } from './sketchupClient';
@@ -457,7 +458,9 @@ describe('SketchUp import', () => {
     const file = new Uint8Array(zipAt + zip.length);
     file.set(bytes.subarray(0, zipAt));
     file.set(zip, zipAt);
-    expect(parseSkp(file.buffer).unitsOptions).toBeNull();
+    expect(sketchUpMetadata(file, { version: '{27.0.1}', styles: [] }).unitsOptions).toBeNull();
+    // 1.11 also rejects the truncated outer model before importing partial geometry.
+    expect(() => parseSkp(file.buffer)).toThrow(/truncated/);
   });
 
   it('maps SketchUp unit codes and keeps defaults for missing or unknown values', () => {
@@ -549,29 +552,27 @@ describe('SketchUp import', () => {
   });
 
   it('keeps edited arcs as freehand curves and curves that are not one chain in one place as plain edges', () => {
-    type Patched = { curve: number | null };
-    type Curves = { curves: { id: number; edges: number; polygon: boolean; arc: { xaxis: number[] } | null }[] };
     const model = parseSkp(new Uint8Array(curvesFixture(2020)).buffer);
-    const root = model.root, edges = root.edges as unknown as (Patched & (typeof root.edges)[number])[];
+    const root = model.root, edges = root.edges;
     const vertex = new Map(root.vertices.map(v => [v.id, v]));
-    const curveOf = (radius: number): number => (root as unknown as Curves).curves
-      .find(c => c.arc && Math.abs(Math.hypot(...c.arc.xaxis) * 0.0254 - radius) < 1e-9)!.id;
+    const curveOf = (radius: number): number => [...root.arcs]
+      .find(([, arc]) => Math.abs(arc.radius * 0.0254 - radius) < 1e-9)![0];
     // The quarter arc also claims an edge of the ellipse (the 1 m by 0.5 m stretched circle): its edges no
     // longer form one chain, while the ellipse remains an open freehand chain.
-    const quarter = curveOf(1), ellipse = (root as unknown as Curves).curves.find(c => c.edges === 16)!.id;
-    edges.find(e => e.curve === ellipse)!.curve = quarter;
+    const quarter = curveOf(1), ellipse = [...root.arcs.keys()].find(id => edges.filter(e => e.curveId === id).length === 16)!;
+    edges.find(e => e.curveId === ellipse)!.curveId = quarter;
     // A vertex of the 30–150° arc slides along its circle: still on the circle, but no longer its tessellation.
-    const tilted = curveOf(0.75), members = edges.filter(e => e.curve === tilted);
+    const tilted = curveOf(0.75), members = edges.filter(e => e.curveId === tilted);
     const inner = vertex.get(members.map(e => e.v2Id).find(id => members.some(e => e.v1Id === id))!)!;
     const cz = 1 / 0.0254, r = 0.75 / 0.0254, a = Math.atan2(inner.z - cz, inner.x) + 0.05;
     inner.x = r * Math.cos(a); inner.z = cz + r * Math.sin(a);
     // A Post rim edge chained to a new loose edge: one chain, split between the cylinder and loose geometry.
     const post = [...model.definitions.values()].find(d => d.name === 'Post')!;
-    const rimEdge = (post.edges as unknown as (Patched & (typeof post.edges)[number])[]).find(e => e.curve !== null)!;
-    const rim = rimEdge.curve!;
-    for (const e of post.edges as unknown as Patched[]) if (e.curve === rim && e !== rimEdge) e.curve = null;
+    const rimEdge = post.edges.find(e => e.curveId != null)!;
+    const rim = rimEdge.curveId!;
+    for (const e of post.edges) if (e.curveId === rim && e !== rimEdge) e.curveId = null;
     post.vertices.push({ id: 9e8, x: 100, y: 100, z: 100 });
-    post.edges.push({ ...rimEdge, id: 9e8, v1Id: rimEdge.v2Id, v2Id: 9e8, curve: rim } as (typeof post.edges)[number]);
+    post.edges.push({ ...rimEdge, id: 9e8, v1Id: rimEdge.v2Id, v2Id: 9e8, curveId: rim });
     const scene = prepareSketchUp(model);
     expect(scene.root.curves.some(c => c.source === quarter)).toBe(false);
     expect(scene.root.edges.every(e => e.curve !== quarter)).toBe(true);
@@ -599,13 +600,12 @@ describe('SketchUp import', () => {
       }
       return parseSkp(new Uint8Array(b.toBytes()).buffer);
     };
-    type Patched = { id: number; v1Id: number; v2Id: number; curve?: number | null };
+    type Patched = SkpModel['root']['edges'][number];
     const weld = (model: SkpModel, pick: (at: (id: number) => [number, number, number]) => (e: Patched) => boolean): void => {
-      const root = model.root as unknown as { edges: Patched[]; vertices: { id: number; x: number; y: number; z: number }[]; curves: unknown[] };
+      const root = model.root;
       const vertex = new Map(root.vertices.map(v => [v.id, [v.x, v.y, v.z] as [number, number, number]]));
       const members = root.edges.filter(pick(id => vertex.get(id)!));
-      for (const e of members) e.curve = 77;
-      root.curves = [{ id: 77, edges: members.length, polygon: false, arc: null }];
+      for (const e of members) e.curveId = 77;
     };
     const ends = (e: Patched, at: (id: number) => [number, number, number]) => [at(e.v1Id), at(e.v2Id)];
     // One welded polyline made of both halves, and one made of the right half and the edge below it.
@@ -781,8 +781,8 @@ describe('SketchUp import', () => {
 
   it.each([2017, 2027])('keeps the cuts as they are for a SketchUp %s scene that does not save its section planes', year => {
     const model = parseSkp(new Uint8Array(readFileSync(new URL(`../../testing/assets/sketchup/text-scenes-${year}.skp`, import.meta.url))).buffer);
-    expect(model.pages.map(p => (p.activeSectionPlanes ?? []).length)).toEqual([0, 1, 0, 0]);
-    model.pages[1]!.flags! &= ~64;
+    expect(model.pages.map((p: ReaderPage) => (p.activeSectionPlanes ?? []).length)).toEqual([0, 1, 0, 0]);
+    model.pages[1]!.captureFlags! &= ~64;
     const scene = prepareSketchUp(model), doc = createDocument();
     expect(scene.scenes.map(s => s.sectionPlanes?.length ?? null)).toEqual([0, null, 0, 0]);
     doc.transact('Open fixture', draft => applySketchUpImport(draft, scene));
@@ -883,11 +883,11 @@ describe('SketchUp import', () => {
 
   it('keeps screen text at its view position and reports text it cannot place', () => {
     const model = parseSkp(new Uint8Array(modelFixture()).buffer);
-    const text = { text: '', hidden: false, point: null, vector: null, screen: null, leaderType: 2, displayLeader: true, anchorType: 3, layer: '',
-      font: null, materialId: null, arrowType: null };
-    model.root.texts.push({ ...text, text: 'Title', screen: [0.1, 0.2], leaderType: 0, anchorType: 0 },
+    const text = { text: '', hidden: false, point: null, leader: null, screenPosition: null, leaderType: 2, displayLeader: true, layer: '',
+      font: null, materialId: null };
+    (model.root.texts as ReaderText[]).push({ ...text, text: 'Title', screenPosition: [0.1, 0.2], leaderType: 0 },
       { ...text, text: 'On a guide' }, { ...text, text: 'Broken', point: [Number.NaN, 0, 0] });
-    model.scenesUnread = 2;
+    Object.assign(model, { scenesUnread: 2 });
     const scene = prepareSketchUp(model);
     expect(scene.root.texts).toEqual([{ text: 'Title', kind: 'screen', position: [0.1, 0.2, 0], offset: null, leader: 'none', hidden: false, tag: '' }]);
     expect(scene.warnings.filter(w => w.endsWith(': 2 text(s) skipped: their position could not be recovered.'))).toHaveLength(1);
@@ -905,11 +905,11 @@ describe('SketchUp import', () => {
   it('imports a text\'s font, its material\'s color, its arrow and a view-based leader\'s offset', () => {
     const model = parseSkp(new Uint8Array(modelFixture()).buffer);
     const red = [...model.materialsById].find(([, m]) => m.name === 'Red')![0];
-    const text = { hidden: false, point: [0, 0, 0] as [number, number, number], screen: null, displayLeader: true, anchorType: 1, layer: '' };
-    model.root.texts.push(
-      { ...text, text: 'Pushpin', vector: [10, 0, 0], leaderType: 2, font: { name: 'Verdana', size: 14, bold: true, italic: false, worldSize: false, height: 0 }, materialId: red, arrowType: 4 },
+    const text = { hidden: false, point: [0, 0, 0] as [number, number, number], screenPosition: null, displayLeader: true, layer: '' };
+    (model.root.texts as ReaderText[]).push(
+      { ...text, text: 'Pushpin', leader: [10, 0, 0], leaderType: 2, font: { name: 'Verdana', size: 14, bold: true, italic: false, worldSize: false, height: 0 }, materialId: red, arrowType: 4 },
       // A view-based leader's vector is its offset along the view's right and up directions, shown or hidden.
-      { ...text, text: 'View', vector: [-20, 10, 0], leaderType: 1, displayLeader: false, font: null, materialId: null, arrowType: 0 });
+      { ...text, text: 'View', leader: [-20, 10, 0], leaderType: 1, displayLeader: false, font: null, materialId: null, arrowType: 0 });
     const scene = prepareSketchUp(model);
     const inch = 0.0254;
     expect(scene.root.texts[0]).toMatchObject({ font: { family: 'Verdana', sizePt: 14, bold: true, italic: false }, color: [1, 0, 0], arrow: 'open',
@@ -930,8 +930,8 @@ describe('SketchUp import', () => {
     const model = parseSkp(new Uint8Array(modelFixture()).buffer);
     model.layers.find(l => l.name === 'Furniture')!.name = 'Notes ';
     for (const inst of model.root.instances) inst.layer = 'Notes';
-    model.root.texts.push({ text: 'Note', hidden: false, point: [0, 0, 0], vector: [1, 0, 0], screen: null,
-      leaderType: 2, displayLeader: true, anchorType: 3, layer: 'Notes', font: null, materialId: null, arrowType: null });
+    (model.root.texts as ReaderText[]).push({ text: 'Note', hidden: false, point: [0, 0, 0], leader: [1, 0, 0], screenPosition: null,
+      leaderType: 2, displayLeader: true, layer: 'Notes', font: null, materialId: null });
     const scene = prepareSketchUp(model), doc = createDocument();
     doc.transact('Open', draft => applySketchUpImport(draft, scene));
     const root = doc.state.definitions.get(doc.state.rootDefinitionId)!.entities;
@@ -946,8 +946,8 @@ describe('SketchUp import', () => {
     model.layers.find(l => l.name === 'Furniture')!.name = ' ';
     model.layers.find(l => l.name === ' ')!.hidden = true;
     for (const inst of model.root.instances) inst.layer = '';
-    model.root.texts.push({ text: 'Note', hidden: false, point: [0, 0, 0], vector: [1, 0, 0], screen: null,
-      leaderType: 2, displayLeader: true, anchorType: 3, layer: '', font: null, materialId: null, arrowType: null });
+    (model.root.texts as ReaderText[]).push({ text: 'Note', hidden: false, point: [0, 0, 0], leader: [1, 0, 0], screenPosition: null,
+      leaderType: 2, displayLeader: true, layer: '', font: null, materialId: null });
     const scene = prepareSketchUp(model), doc = createDocument();
     doc.transact('Open', draft => applySketchUpImport(draft, scene));
     const root = doc.state.definitions.get(doc.state.rootDefinitionId)!.entities;
@@ -976,8 +976,8 @@ describe('SketchUp import', () => {
     const doc = createDocument();
     const report = doc.transact('Import', draft => applySketchUpImport(draft, scene)).value;
     expect(report).toMatchObject({ bodies: 1, sheetFaces: 1, looseEdges: 1, definitions: 1, instances: 2, materials: 2, tags: 1 });
-    // The writer stores the default template units: architectural inches to 1/16".
-    expect(doc.state.meta.units).toMatchObject({ format: 'architectural', lengthUnit: 'in', lengthPrecision: 4 });
+    // The OpenSKP 1.11 blank document uses decimal inches to three places.
+    expect(doc.state.meta.units).toMatchObject({ format: 'decimal', lengthUnit: 'in', lengthPrecision: 3 });
     const instances = [...doc.rootDefinition.entities.instances.values()];
     expect(instances[0]!.definitionId).toBe(instances[1]!.definitionId);
     const point = m4transformPoint(instances[0]!.transform as Mat4, [0.0254, 0, 0]);
@@ -1207,8 +1207,7 @@ describe('SketchUp import', () => {
     // Curve 1 is D→A (around the unshaded lobe only) then A→B (cut at X, its part X→B shaded).
     const da = byPoints([20, 2, 0], [20, 0, 0]), ab = byPoints([20, 0, 0], [26, 4, 0]);
     const curve = new Map([[da, 1], [ab, 1]]);
-    for (const e of model.root.edges as (typeof model.root.edges[number] & { curve?: number | null })[]) e.curve = curve.get(e.id) ?? null;
-    (model.root as typeof model.root & { curves: unknown[] }).curves = [{ id: 1, edges: 2, polygon: false, arc: null }];
+    for (const e of model.root.edges) e.curveId = curve.get(e.id) ?? null;
     const scene = prepareSketchUp(model);
     expect(scene.root.edges).toHaveLength(0);
     expect(scene.root.curves).toHaveLength(1);
@@ -1252,8 +1251,7 @@ describe('SketchUp import', () => {
       return model.root.edges.find(e => (e.v1Id === a && e.v2Id === c) || (e.v1Id === c && e.v2Id === a))!.id;
     };
     const ab = byPoints([20, 0, 0], [26, 4, 0]), bc = byPoints([26, 4, 0], [26, 0, 0]);
-    for (const e of model.root.edges as (typeof model.root.edges[number] & { curve?: number | null })[]) e.curve = e.id === ab || e.id === bc ? 1 : null;
-    (model.root as typeof model.root & { curves: unknown[] }).curves = [{ id: 1, edges: 2, polygon: false, arc: null }];
+    for (const e of model.root.edges) e.curveId = e.id === ab || e.id === bc ? 1 : null;
     const scene = prepareSketchUp(model);
     expect(scene.root.sheets).toHaveLength(2);
     const wall = scene.root.sheets.find(f => Math.abs(f.normal[2]) < 0.5)!;

@@ -15,9 +15,21 @@ The current dependency is still patched. See [the package manifest](package.json
 
 Prefer public values when available. Preserve explicit false, zero and absent settings separately. A saved style can differ from the model's current display. Keep scene overrides separate from both. Bound reads and decompression, and let usable geometry open when optional metadata is unavailable. Avoid dependencies on private OpenSKP modules or generated bundle offsets.
 
-## First local adapter
+## Migration branch
 
-[Model display settings](src/sketchupRendering.ts) are read at the [import boundary](src/sketchup.ts). The shipped reader supplies them directly. With an unpatched reader, PushForm uses public face colours, Color by Tag and working style items, and reads the missing current settings from the classic camera trailer or the modern model rendering record. Modern files require a second inflation of `model.dat`. The fallback skips entries larger than 128 MiB expanded and leaves unsupported settings unspecified. Scene overrides remain separate.
+The branch pins OpenSKP 1.11.0 (Node 22.12 or newer). Its [temporary patch](../../patches/openskp@1.11.0.patch) has three parts.
+
+- Backports of JPEG quality handling (#949), radial dimension traversal (#956) and independent edges (#957). Remove each when a released build includes it.
+- The guide relationship and inline layer material fixes from [#961](https://github.com/iamahsanmehmood/openskp/pull/961) and [#962](https://github.com/iamahsanmehmood/openskp/pull/962). Check the release before carrying either forward.
+- Geometry metadata the 1.11 reader otherwise drops. Preserve the polygon flag on arc frames, the measuring axis on linear dimensions and the front and back texture projection directions on faces. The local adapter handles the different plane-axis conventions in classic and VFF records.
+
+Recheck both module formats and declarations when refreshing the patch. The remaining migration work includes saved scene styles and cuts, annotations, tag folders and SketchUp 5. Keep the branch out of releases until these cases pass.
+
+The 1.11 writer generates blank documents with decimal inches at three places. The old template used architectural inches. The import tests check the new writer default and separately exercise architectural precision with a saved fixture. The parser now rejects truncated top-level model records. Test optional metadata recovery separately from that rejection.
+
+## Local metadata adapter
+
+[Model display settings and units](src/sketchupRendering.ts) are read at the [import boundary](src/sketchup.ts). PushForm uses public face colours, Color by Tag and working style items, and reads the missing current settings from the classic camera trailer or the modern model rendering record. Display and unit extraction share one additional inflation of `model.dat` on modern files. The fallback skips entries larger than 128 MiB expanded and leaves unsupported settings unspecified. Scene overrides remain separate.
 
 The [adapter tests](src/sketchupRendering.test.ts) exercise this path even while the patched package is installed. Run `pnpm exec vitest run packages/io` for the full I/O suite and `pnpm exec tsc -b packages/io` to check types.
 

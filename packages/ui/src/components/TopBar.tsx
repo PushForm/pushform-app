@@ -71,6 +71,9 @@ function withExtension(name: string, tab: DocumentTab): string {
   return name.toLowerCase().endsWith(extension) ? name : `${name}${extension}`;
 }
 
+const MODEL_ACCEPT = '.skp,.skb,.dae,.obj,.3ds,.stl,.dxf,.dwg,.gltf,.glb,.step,.stp,.zip,.kmz,.png,.jpg,.jpeg,.gif,.bmp,.webp';
+type ImportTarget = { tabId: string; definitionId: DefId };
+
 function fileName(path: string): string {
   return path.split(/[\\/]/).at(-1) ?? path;
 }
@@ -123,7 +126,7 @@ export function TopBar({ session, cloud, cloudFiles, buildInfo, autosave, onHome
   const menuRoot = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const modelImportInput = useRef<HTMLInputElement>(null);
-  const importTarget = useRef<{ tabId: string; definitionId: DefId } | null>(null);
+  const importTarget = useRef<ImportTarget | null>(null);
   const modelImportRun = useRef<AbortController | null>(null);
   const modelExportRun = useRef<AbortController | null>(null);
   const handles = useRef(new Map<string, BrowserDocumentHandle>());
@@ -146,10 +149,15 @@ export function TopBar({ session, cloud, cloudFiles, buildInfo, autosave, onHome
 
   useEffect(() => () => { modelImportRun.current?.abort(); }, []);
 
-  const importModel = (): void => {
+  const importModel = (dropped?: File): void => {
     const active = session.active;
     if (active.type !== 'model' || modelImportRun.current) return;
-    importTarget.current = { tabId: active.id, definitionId: active.app.document.context.definitionId };
+    const target = { tabId: active.id, definitionId: active.app.document.context.definitionId };
+    if (dropped || isTauri()) {
+      void importIntoModel(target, dropped);
+      return;
+    }
+    importTarget.current = target;
     modelImportInput.current?.click();
   };
   const importModelRef = useRef(importModel);
@@ -342,27 +350,62 @@ export function TopBar({ session, cloud, cloudFiles, buildInfo, autosave, onHome
     }
   };
 
-  /** A picture is placed as an image in the open group or component, selected, and picked up with Move. */
-  const importPicture = async (file: File, tabId: string): Promise<void> => {
-    if (file.size > MAX_PICTURE_BYTES) throw new Error(`${file.name}: pictures larger than ${MAX_PICTURE_BYTES / 1048576} MiB are not supported.`);
-    const tab = session.tabs.find(candidate => candidate.id === tabId);
-    if (tab?.type !== 'model') return;
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    await tab.app.commands.execute('image.import', { bytes, name: file.name, mime: pictureMime(file.name) ?? file.type });
-    tab.app.toolManager.activate('move');
+  // A missing file means the desktop user requested the native picker.
+  const importIntoModel = async (target: ImportTarget, file?: File): Promise<void> => {
+    try {
+      let name: string, size: number, readBytes: () => Promise<Uint8Array>;
+      if (file) {
+        ({ name, size } = file);
+        readBytes = async () => new Uint8Array(await file.arrayBuffer());
+      } else {
+        const { open } = await import('@tauri-apps/plugin-dialog');
+        const path = await open({ multiple: false, directory: false,
+          filters: [{ name: tr('Import model file'), extensions: MODEL_ACCEPT.split(',').map(ext => ext.slice(1)) }] });
+        if (!path) return;
+        const { readFile, stat } = await import('@tauri-apps/plugin-fs');
+        name = fileName(path);
+        size = (await stat(path)).size;
+        readBytes = () => readFile(path);
+      }
+      if (isPictureFile(name)) {
+        if (size > MAX_PICTURE_BYTES) throw new Error(`${name}: pictures larger than ${MAX_PICTURE_BYTES / 1048576} MiB are not supported.`);
+        const tab = session.tabs.find(candidate => candidate.id === target.tabId);
+        if (tab?.type !== 'model') return;
+        const bytes = await readBytes();
+        await tab.app.commands.execute('image.import', { bytes, name, mime: pictureMime(name) ?? file?.type ?? '' });
+        tab.app.toolManager.activate('move');
+        return;
+      }
+      if (!isModelImportFile(name)) throw new Error('Choose a .skp, .skb, .dae, .obj, .3ds, .stl, .dxf, .dwg, .gltf, .glb, .step, .stp, .zip, or .kmz model, or a .png, .jpg, .gif, .bmp or .webp picture.');
+      if (size > modelImportLimit(name)) throw new Error(tooLarge(name));
+      await readSketchUpFile(readBytes, name, target, file ?? { size });
+    } catch (cause) {
+      if (!(cause instanceof Error && cause.name === 'AbortError')) setError(cause instanceof Error ? cause.message : String(cause));
+    }
   };
 
-  const importModelFallback = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
+  const importModelFallback = (event: ChangeEvent<HTMLInputElement>): void => {
     const file = event.target.files?.[0], target = importTarget.current;
     event.target.value = '';
-    if (!file || !target) return;
-    try {
-      if (isPictureFile(file.name)) return await importPicture(file, target.tabId);
-      if (!isModelImportFile(file.name)) throw new Error('Choose a .skp, .skb, .dae, .obj, .3ds, .stl, .dxf, .dwg, .gltf, .glb, .step, .stp, .zip, or .kmz model, or a .png, .jpg, .gif, .bmp or .webp picture.');
-      if (file.size > modelImportLimit(file.name)) throw new Error(tooLarge(file.name));
-      await readSketchUpFile(async () => new Uint8Array(await file.arrayBuffer()), file.name, target, file);
-    } catch (cause) { if ((cause as Error).name !== 'AbortError') setError((cause as Error).message); }
+    if (file && target) void importIntoModel(target, file);
   };
+
+  useEffect(() => {
+    // Tauri's native drag handler is disabled so WebView2 delivers HTML file drops.
+    const handleDrop = (event: DragEvent): void => {
+      if (!(event.target instanceof Element) || !event.target.closest('.pf-viewport')) return;
+      const data = event.dataTransfer;
+      if (!data?.types.includes('Files')) return;
+      event.preventDefault();
+      if (event.type === 'drop' && data.files[0]) importModelRef.current(data.files[0]);
+    };
+    document.addEventListener('dragover', handleDrop);
+    document.addEventListener('drop', handleDrop);
+    return () => {
+      document.removeEventListener('dragover', handleDrop);
+      document.removeEventListener('drop', handleDrop);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -794,7 +837,7 @@ export function TopBar({ session, cloud, cloudFiles, buildInfo, autosave, onHome
     { label: 'New Model', enabled: true, action: () => { if (allowOpeningDocument()) session.newModel(); } },
     { label: 'New Layout', enabled: true, action: newLayout },
     ...(active.type === 'layout' ? [{ label: 'Import...', command: 'layout.import', enabled: active.commands.isEnabled('layout.import'), action: () => active.commands.execute('layout.import') }] : []),
-    ...(active.type === 'model' ? [{ label: 'Import...', command: 'file.import', enabled: !modelImportRun.current, action: importModel }] : []),
+    ...(active.type === 'model' ? [{ label: 'Import...', command: 'file.import', enabled: !modelImportRun.current, action: () => importModel() }] : []),
     ...(active.type === 'layout' ? [{ label: 'Print…', command: 'layout.print', enabled: active.commands.isEnabled('layout.print'), action: () => active.commands.execute('layout.print') }] : []),
     {
       label: 'Open…',
@@ -885,7 +928,7 @@ export function TopBar({ session, cloud, cloudFiles, buildInfo, autosave, onHome
           void openFallback(event);
         }}
       />
-      <input ref={modelImportInput} type="file" hidden accept=".skp,.skb,.dae,.obj,.3ds,.stl,.dxf,.dwg,.gltf,.glb,.step,.stp,.zip,.kmz,.png,.jpg,.jpeg,.gif,.bmp,.webp" aria-label={tr('Import model file')}
+      <input ref={modelImportInput} type="file" hidden accept={MODEL_ACCEPT} aria-label={tr('Import model file')}
         onChange={event => { void importModelFallback(event); }} />
       {saveVersion && autosave && cloudFiles ? <SaveVersionDialog tab={saveVersion} session={session} files={cloudFiles} saves={autosave} onClose={() => setSaveVersion(null)} onShare={commons?.account ? setPublishSnapshot : undefined} /> : null}
       {publishSnapshot && commons?.account ? <PublishSnapshot account={commons.account} filesUrl={commons.filesUrl} snapshot={publishSnapshot} onClose={() => setPublishSnapshot(null)} /> : null}

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useCameraProjection } from '../hooks/useCameraProjection';
 import { useTranslate } from '../language';
 import { Fragment, useEffect } from 'react';
 import type { JSX } from 'react';
@@ -32,6 +33,7 @@ const FACE_STYLE_LABELS: readonly (readonly [FaceStyle, string])[] = [
 export function DisplayPanel(): JSX.Element {
   const tr = useTranslate();
   const app = useApp();
+  const projection = useCameraProjection();
   useDocumentState();
   useEditContext();
   const display = useAppStore((s) => s.display);
@@ -61,6 +63,21 @@ export function DisplayPanel(): JSX.Element {
         <input type="checkbox" checked={navigationCube} onChange={(e) => app.commands.tryExecute('view.navigationCube', { value: e.target.checked })} />
         {tr('Navigation Cube')}
       </label>
+      <div className="pf-form-section">{tr('Camera projection')}</div>
+      <div role="radiogroup" aria-label={tr('Camera projection')} className="pf-form">
+        {(['perspective', 'parallel'] as const).map((mode) => (
+          <label key={mode} className="pf-form-check">
+            <input
+              type="radio"
+              name="pf-camera-projection"
+              value={mode}
+              checked={projection === mode}
+              onChange={() => app.commands.tryExecute(`camera.projection.${mode}`)}
+            />
+            {tr(mode === 'perspective' ? 'Perspective' : 'Parallel Projection')}
+          </label>
+        ))}
+      </div>
       <div className="pf-form-section">{tr('Face Style')}</div>
       <div role="radiogroup" aria-label={tr('Face style')} className="pf-form">
         {FACE_STYLE_LABELS.map(([style, label]) => (

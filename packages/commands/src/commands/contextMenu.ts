@@ -31,6 +31,7 @@ export interface ContextMenuOptions {
   readonly activeToolId?: string | null | undefined;
   /** The clipboard holds a copy: enables Paste In Place in the empty-space menu. */
   readonly canPaste?: boolean | undefined;
+  readonly parallelProjection?: boolean;
 }
 
 /** Command ids the menu uses that live in other modules (groups/context: agent A; ui.*: the UI layer). */
@@ -485,6 +486,11 @@ function emptyItems(opts: ContextMenuOptions): ContextMenuItem[] {
     { label: 'Unhide Last', command: 'edit.unhideLast', separator: true },
     { label: 'Unhide All', command: 'edit.unhideAll' },
     { label: 'Zoom Extents', command: MENU_COMMANDS.zoomExtents, separator: true },
+    {
+      label: 'Parallel Projection',
+      command: opts.parallelProjection ? 'camera.projection.perspective' : 'camera.projection.parallel',
+      checked: !!opts.parallelProjection,
+    },
   ];
   if (opts.contextPath && opts.contextPath.length > 0) {
     items.push({ label: 'Exit Group', command: MENU_COMMANDS.contextExit, separator: true });

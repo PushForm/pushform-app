@@ -66,6 +66,16 @@ describe('ContextMenu', () => {
     expect(useAppStore.getState().openPanel).toBe('entityInfo');
   });
 
+  it('toggles parallel projection from empty space and marks the current mode', () => {
+    const a = boot();
+    mount(a);
+    for (const checked of [false, true]) {
+      act(() => void a.commands.execute('ui.contextMenu.open', { x: 0, y: 0 }));
+      fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /Parallel Projection/, checked }));
+      expect(a.viewport.camera.getState().projection).toBe(checked ? 'perspective' : 'parallel');
+    }
+  });
+
   it('empty space menu offers Exit Group inside a context; Esc and outside clicks close it', () => {
     const a = boot();
     const house = addInstance(a, { name: 'House' });

@@ -243,6 +243,20 @@ describe('section planes and cuts', () => {
     expect(fx.engine.resolve(input(down(3, -1.495)), { annotations: true }).hit?.ref).toEqual({ kind: 'sectionPlane', path: [], id });
   });
 
+  it('picks a hidden solid face only while Hidden Geometry is on', () => {
+    const { doc, engine, bodyId } = fixture();
+    doc.transact('hide', d => {
+      const body = d.definitions.get(d.rootDefinitionId)!.entities.bodies.get(bodyId)!;
+      for (const face of body.faces.values()) face.hidden = true;
+    });
+    for (const on of [false, true, false]) {
+      doc.transact('toggle', d => { d.styles.get(d.activeStyleId)!.modeling.hiddenGeometry = on; });
+      engine.setState(doc.state);
+      const ref = engine.resolve(input(down(1, 0.5)), { pickOnly: true }).hit?.ref;
+      expect(ref?.kind === 'face').toBe(on);
+    }
+  });
+
   it('a hidden section plane is picked only while hidden geometry is shown', () => {
     const fx = fixture();
     const id = withCut(fx);

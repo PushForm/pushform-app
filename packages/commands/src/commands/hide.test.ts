@@ -43,7 +43,7 @@ describe('geometry.setHidden', () => {
   });
 
   it('hides a body edge and sketch edges and faces together', () => {
-    const { host, addBox, addRectangle, body, root, hide } = setup();
+    const { registry, host, addBox, addRectangle, body, root, hide } = setup();
     const box = addBox([3, 0, 0], [4, 1, 1]);
     addRectangle(2, 2, 0);
     const key = [...body(box).edges.keys()][0]!;
@@ -58,6 +58,28 @@ describe('geometry.setHidden', () => {
     expect(host.undoStack.length).toBe(entries + 1);
     expect(body(box).edges.get(key)!.hidden).toBe(true);
     expect([...sketch().edges.values(), ...sketch().faces.values()].every((e) => e.hidden)).toBe(true);
+    expect(registry.execute('edit.unhideAll')).toBe(refs.length);
+    expect(body(box).edges.get(key)!.hidden).toBe(false);
+    expect([...sketch().edges.values(), ...sketch().faces.values()].some(e => e.hidden)).toBe(false);
+    host.undo();
+    expect(registry.execute('edit.unhideLast')).toBe(refs.length);
+  });
+
+  it('restores the latest remaining batch across unrelated edits, undo and redo', () => {
+    const { host, registry, addBox, body, hide } = setup();
+    const id = addBox() as Id;
+    const refs = [...body(id).faces.keys()].map((faceId): EntityRef => ({ kind: 'face', path: [], id, faceId, region: null }));
+    hide([refs[0]!]);
+    hide(refs.slice(0, 3));
+    const other = addBox();
+    expect(registry.execute('edit.unhideLast')).toBe(2);
+    expect(body(other)).toBeDefined();
+    expect(registry.execute('edit.unhideLast')).toBe(1);
+    expect(registry.isEnabled('edit.unhideLast')).toBe(false);
+    host.undo();
+    expect([...body(id).faces.values()].filter(f => f.hidden)).toHaveLength(1);
+    host.redo();
+    expect(registry.isEnabled('edit.unhideAll')).toBe(false);
   });
 
   it('works on sketch edges inside an open group', () => {
@@ -72,7 +94,10 @@ describe('geometry.setHidden', () => {
     const edge: EntityRef = { kind: 'sketchEdge', path: [inst], id: [...inner.edges.keys()][0]! };
     expect(hide([edge])).toBe(1);
     expect(containerAt(host.doc.state, [inst]).sketch.edges.get(edge.id)!.hidden).toBe(true);
-    expect(hide([edge], false)).toBe(1);
+    registry.execute('context.exit');
+    expect(registry.isEnabled('edit.unhideAll')).toBe(false);
+    registry.execute('context.enter', { path: [inst] });
+    expect(registry.execute('edit.unhideLast')).toBe(1);
     expect(containerAt(host.doc.state, [inst]).sketch.edges.get(edge.id)!.hidden).toBe(false);
   });
 });

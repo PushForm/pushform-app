@@ -9,6 +9,7 @@ import { createApp } from '../bootstrap';
 import type { AppInstance } from '../bootstrap';
 import { StatusBar } from '../components/StatusBar';
 import { useAppStore } from '../store';
+import { addInstance } from './instances.testutil';
 import { DisplayPanel } from './DisplayPanel';
 import { InstructorPanel } from './InstructorPanel';
 import { SoftenEdgesPanel } from './SoftenEdgesPanel';
@@ -32,6 +33,24 @@ function mount(a: AppInstance, el: JSX.Element) {
 }
 
 describe('DisplayPanel', () => {
+  it('enables recovery for the current hide history and for pre-hidden objects', () => {
+    const a = boot();
+    const id = addInstance(a, { hidden: true });
+    mount(a, <DisplayPanel />);
+    const last = screen.getByRole('button', { name: 'Unhide Last' }) as HTMLButtonElement;
+    const all = screen.getByRole('button', { name: 'Unhide All' }) as HTMLButtonElement;
+    expect(last.disabled).toBe(true);
+    expect(all.disabled).toBe(false);
+    fireEvent.click(all);
+    expect(all.disabled).toBe(true);
+    act(() => void a.commands.execute('instance.setHidden', { refs: [{ kind: 'instance', path: [], id }], hidden: true }));
+    expect(last.disabled).toBe(false);
+    fireEvent.click(last);
+    expect(all.disabled).toBe(true);
+    act(() => void a.document.undo());
+    expect(last.disabled).toBe(false);
+  });
+
   it('checkboxes route through view.set into store.display; K/I commands update the panel', () => {
     const a = boot();
     mount(a, <DisplayPanel />);

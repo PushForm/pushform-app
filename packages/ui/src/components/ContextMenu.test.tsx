@@ -72,7 +72,7 @@ describe('ContextMenu', () => {
     mount(a);
     act(() => void a.commands.execute('ui.contextMenu.open', { x: 0, y: 0 }));
     let menu = screen.getByRole('menu', { name: 'Context menu' });
-    expect(itemLabels(menu)).toEqual(['Paste In Place', 'Select All', 'Zoom Extents']);
+    expect(itemLabels(menu)).toEqual(['Paste In Place', 'Select All', 'Unhide Last', 'Unhide All', 'Zoom Extents']);
     expect((within(menu).getByRole('menuitem', { name: 'Paste In Place' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();

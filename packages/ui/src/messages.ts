@@ -270,6 +270,8 @@ export const messages = new Map<string, { es: string; fr: string }>([
   ["Select None", { es: "Deseleccionar todo", fr: "Tout désélectionner" }],
   ["Erase", { es: "Borrar", fr: "Effacer" }],
   ["Hide", { es: "Ocultar", fr: "Masquer" }],
+  ["Unhide", { es: "Mostrar", fr: "Afficher" }],
+  ["Unhide Last", { es: "Mostrar último", fr: "Afficher le dernier" }],
   ["Unhide All", { es: "Mostrar todo", fr: "Tout afficher" }],
   ["Lock", { es: "Bloquear", fr: "Verrouiller" }],
   ["Unlock", { es: "Desbloquear", fr: "Déverrouiller" }],

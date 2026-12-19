@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { unhideCommands } from './unhide';
 import { z } from 'zod';
 import type { FaceLocalId, Id, TagId, Vec3 } from '@pushform/core';
 import { addImprintEdge, containerAt, entityRefKey, findFaceContainingPoints, segmentFaceSpans, removeImprintEdge, tagVisible } from '@pushform/model';
@@ -665,4 +666,5 @@ export const sketchCommands: readonly AnyCommand[] = [
   eraseImprintEdges,
   setBodyEdgeFlags,
   setGeometryHidden,
+  ...unhideCommands,
 ];

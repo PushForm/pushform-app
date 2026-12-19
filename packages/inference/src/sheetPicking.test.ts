@@ -200,6 +200,10 @@ describe('sheet-face picking through the bounds trees (imported-sheet workload)'
     // hidden flag and hidden tag
     expect(f.engine.picker.candidates(input(at(1, 1), px)).surface).toBeNull();
     expect(f.engine.picker.candidates(input(at(2, 2), px)).surface).toBeNull();
+    f.doc.transact('show hidden', d => { d.styles.get(d.activeStyleId)!.modeling.hiddenGeometry = true; });
+    f.engine.setState(f.doc.state);
+    expect(f.engine.pick(input(at(1, 1), px))?.ref).toMatchObject({ kind: 'sketchFace', id: f.hiddenFace });
+    expect(f.engine.picker.candidates(input(at(2, 2), px)).surface).toBeNull();
     // the far corner cell and a ray from below (two-sided sheets)
     expect(f.engine.picker.candidates(input(at(11, 11), px)).surface?.ref).toMatchObject({ id: f.root[11]![11] });
     const up = f.engine.picker.candidates(input({ origin: [3.5 * c, 4.5 * c, -10], dir: [0, 0, 1] }, px));

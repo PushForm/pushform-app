@@ -44,11 +44,11 @@ describe('contextMenu.itemsFor', () => {
   it('empty space: Paste In Place (enabled with a copy), Select All, Zoom Extents, Exit Group only inside a context', () => {
     const { host } = setup();
     const items = contextMenu.itemsFor(host.doc.state, []);
-    expect(labels(items)).toEqual(['Paste In Place', 'Select All', 'Zoom Extents']);
+    expect(labels(items)).toEqual(['Paste In Place', 'Select All', 'Unhide Last', 'Unhide All', 'Zoom Extents']);
     expect(items[0]).toMatchObject({ command: 'edit.pasteInPlace', disabled: true });
     expect(contextMenu.itemsFor(host.doc.state, [], { canPaste: true })[0]!.disabled).toBe(false);
     expect(items[1]).toMatchObject({ command: 'edit.selectAll', separator: true });
-    expect(items[2]!.command).toBe('camera.zoomExtents');
+    expect(items[4]!.command).toBe('camera.zoomExtents');
     const inCtx = contextMenu.itemsFor(host.doc.state, [], { contextPath: [5 as Id] });
     expect(labels(inCtx)).toContain('Exit Group');
     expect(inCtx.at(-1)).toMatchObject({ command: 'context.exit' });

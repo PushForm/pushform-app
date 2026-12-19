@@ -81,7 +81,7 @@ export function ContextMenu({ x, y, refs, onClose }: ContextMenuProps): JSX.Elem
   };
 
   const renderItem = (item: ContextMenuItem, i: number): JSX.Element => {
-    const disabled = item.disabled === true || (!item.children && !app.commands.has(item.command));
+    const disabled = item.disabled === true || (!item.children && !app.commands.isEnabled(item.command));
     if (item.children) {
       return (
         <div key={i} className={`pf-ctxmenu-item has-children${item.separator ? ' has-separator' : ''}`} role="none">

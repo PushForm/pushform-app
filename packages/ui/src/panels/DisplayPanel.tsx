@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
 import { useTranslate } from '../language';
-import { useEffect } from 'react';
+import { Fragment, useEffect } from 'react';
 import type { JSX } from 'react';
+import { useDocumentState } from '../hooks/useDocument';
+import { useEditContext } from '../hooks/useEditContext';
 import type { DisplayKey, FaceStyle } from '@pushform/commands';
 import { useApp } from '../AppContext';
 import { installUiServices } from '../engine/uiServices';
@@ -30,6 +32,8 @@ const FACE_STYLE_LABELS: readonly (readonly [FaceStyle, string])[] = [
 export function DisplayPanel(): JSX.Element {
   const tr = useTranslate();
   const app = useApp();
+  useDocumentState();
+  useEditContext();
   const display = useAppStore((s) => s.display);
   const navigationCube = useAppStore((s) => s.navigationCube);
   useEffect(() => installUiServices(app.commands), [app]);
@@ -40,10 +44,18 @@ export function DisplayPanel(): JSX.Element {
     <div className="pf-form">
       <div className="pf-form-section">{tr('Display')}</div>
       {TOGGLES.map(([key, label]) => (
-        <label key={key} className="pf-form-check">
-          <input type="checkbox" checked={display[key]} onChange={(e) => set(key, e.target.checked)} />
-          {tr(label)}
-        </label>
+        <Fragment key={key}>
+          <label className="pf-form-check">
+            <input type="checkbox" checked={display[key]} onChange={(e) => set(key, e.target.checked)} />
+            {tr(label)}
+          </label>
+          {key === 'hiddenGeometry' && (
+            <div className="pf-form-row">
+              <button type="button" className="pf-btn" disabled={!app.commands.isEnabled('edit.unhideLast')} onClick={() => app.commands.tryExecute('edit.unhideLast')}>{tr('Unhide Last')}</button>
+              <button type="button" className="pf-btn" disabled={!app.commands.isEnabled('edit.unhideAll')} onClick={() => app.commands.tryExecute('edit.unhideAll')}>{tr('Unhide All')}</button>
+            </div>
+          )}
+        </Fragment>
       ))}
       <label className="pf-form-check">
         <input type="checkbox" checked={navigationCube} onChange={(e) => app.commands.tryExecute('view.navigationCube', { value: e.target.checked })} />

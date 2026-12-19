@@ -91,3 +91,27 @@ it('switches accounts without exposing the previous workspace or restoring its p
   expect(aliceRestored.document.doc.state.definitions.get(aliceRestored.document.doc.state.rootDefinitionId)!.name).toBe('Alice private work');
   sessionStorage.clear();
 });
+
+it('closes the live agent socket on sign-out and keeps pairing scoped to its owner', async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  const key = 'pushform:agent-bridge:user-1';
+  localStorage.setItem(key, JSON.stringify({ port: 47615, code: 'K7QM-4XRT' }));
+  const close = vi.fn();
+  const socket = vi.fn(class { close = close; });
+  vi.stubGlobal('WebSocket', socket);
+  try {
+    const { restored, api, session, emit } = setup();
+    api.getSession.mockResolvedValueOnce({ data: { session }, error: null });
+    await restored();
+    await screen.findByRole('banner');
+    expect(socket).toHaveBeenCalledTimes(1);
+    emit('SIGNED_OUT', null);
+    expect(close).toHaveBeenCalledTimes(1);
+    emit('SIGNED_IN', { ...session, user: { id: 'user-2', email: 'bob@example.com' } });
+    await screen.findByRole('banner');
+    expect(socket).toHaveBeenCalledTimes(1);
+  } finally {
+    localStorage.removeItem(key);
+    vi.unstubAllGlobals();
+  }
+});

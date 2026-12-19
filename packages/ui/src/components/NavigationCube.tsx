@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useRef, useState } from 'react';
 import type { JSX, PointerEvent as ReactPointerEvent } from 'react';
 import type { CameraState } from '@pushform/commands';
@@ -40,6 +41,7 @@ interface Press {
  * it, click an arrow to turn 45°, drag the cube to orbit the model. Hidden by View › Navigation Cube.
  */
 export function NavigationCube(): JSX.Element | null {
+  const tr = useTranslate();
   const app = useApp();
   const visible = useAppStore((s) => s.navigationCube);
   const [cam, setCam] = useState<CameraState>(() => app.viewport.camera.getState());
@@ -102,14 +104,14 @@ export function NavigationCube(): JSX.Element | null {
 
   return (
     <div className="pf-nav-cube" data-testid="nav-cube" onPointerLeave={() => setHover(null)}>
-      <svg viewBox={`0 0 ${NAV_CUBE_SIZE} ${NAV_CUBE_SIZE}`} aria-label="Navigation cube" role="group">
+      <svg viewBox={`0 0 ${NAV_CUBE_SIZE} ${NAV_CUBE_SIZE}`} aria-label={tr('Navigation cube')} role="group">
         <g transform={`translate(${HALF} ${HALF}) scale(${NAV_CUBE_SCALE})`}>
           {cells.map((c) => (
             <polygon
               key={c.region.id}
               className="pf-nav-cube-cell"
               role="button"
-              aria-label={c.region.label}
+              aria-label={c.region.faces.map(face => tr(face.label)).join(' ')}
               data-region={c.region.id}
               points={c.points.map(([x, y]) => `${fmt(x)},${fmt(y)}`).join(' ')}
               fill={navCubeFill(c.light, hover === c.region.id)}
@@ -120,7 +122,7 @@ export function NavigationCube(): JSX.Element | null {
           ))}
           {labels.map((l) => (
             <text key={l.face.id} className={`pf-nav-cube-label is-${l.face.id}`} transform={`matrix(${l.matrix.map(fmt).join(' ')})`}>
-              {l.text}
+              {tr(l.face.label).toUpperCase()}
             </text>
           ))}
         </g>
@@ -134,7 +136,7 @@ export function NavigationCube(): JSX.Element | null {
             key={a.turn}
             className="pf-nav-cube-arrow"
             role="button"
-            aria-label={a.label}
+            aria-label={tr(a.label)}
             points={a.points}
             onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
             onClick={() => turn(a.turn)}

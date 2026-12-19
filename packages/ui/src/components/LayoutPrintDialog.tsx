@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useRef, useState, type JSX } from 'react';
 import { createPortal } from 'react-dom';
 import type { LayoutDocumentState } from '@pushform/layout';
@@ -9,6 +10,7 @@ export function LayoutPrintDialog({ state, activePageId, title, paint, imageVers
   state: LayoutDocumentState; activePageId: number; title: string; paint: LayoutPagePainter;
   imageVersion: number; onClose: () => void;
 }): JSX.Element {
+  const tr = useTranslate();
   const [scope, setScope] = useState<'all' | 'current'>('all');
   const [dpi, setDpi] = useState(300);
   const [busy, setBusy] = useState(false);
@@ -67,7 +69,7 @@ export function LayoutPrintDialog({ state, activePageId, title, paint, imageVers
       <div className="pf-layout-print-preview"><canvas ref={preview} aria-label={`Print preview: ${page.name}`}
         style={{ width: page.size[0] * scale, height: page.size[1] * scale }} /></div>
       <p>{ids.length} {ids.length === 1 ? 'page' : 'pages'} · {page.size[0]} × {page.size[1]} mm{ids.some(id => state.pages.get(id)!.size.some((value, index) => value !== page.size[index])) ? ' · Mixed paper sizes' : ''}</p>
-      <fieldset disabled={busy}><legend>Pages</legend>
+      <fieldset disabled={busy}><legend>{tr('Pages')}</legend>
         <label><input type="radio" name="print-pages" checked={scope === 'all'} onChange={() => setScope('all')} />All pages</label>
         <label><input type="radio" name="print-pages" checked={scope === 'current'} onChange={() => setScope('current')} />Current page ({state.pages.get(activePageId)!.name})</label>
       </fieldset>
@@ -76,8 +78,8 @@ export function LayoutPrintDialog({ state, activePageId, title, paint, imageVers
       </select></label>
       <p className="pf-layout-print-hint">For physical scale, choose 100% / Actual size, matching paper, no margins, and no headers or footers in the print dialog.</p>
       {error ? <p role="alert">{error}</p> : null}
-      <div className="pf-layout-print-actions"><button type="button" onClick={() => { job.current?.abort(); onClose(); }}>Cancel</button>
-        <button type="button" disabled={busy} onClick={() => { void print(); }}>{busy ? 'Preparing…' : 'Print…'}</button></div>
+      <div className="pf-layout-print-actions"><button type="button" onClick={() => { job.current?.abort(); onClose(); }}>{tr('Cancel')}</button>
+        <button type="button" disabled={busy} onClick={() => { void print(); }}>{busy ? 'Preparing…' : tr('Print…')}</button></div>
     </div>
   </div>, document.body);
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useMemo, useState } from 'react';
 import type { JSX } from 'react';
 import { formatLength, parseLength, typedLengthUnit } from '@pushform/core';
@@ -31,10 +32,11 @@ type Pane = keyof typeof PANES;
 
 /** Model Info panel: Units, Dimensions and Statistics panes. */
 export function ModelInfoPanel(): JSX.Element {
+  const tr = useTranslate();
   const [pane, setPane] = useState<Pane>('units');
   return (
     <div className="pf-form pf-model-info">
-      <div className="pf-tabs" role="tablist" aria-label="Model Info">
+      <div className="pf-tabs" role="tablist" aria-label={tr('Model Info')}>
         {(Object.keys(PANES) as Pane[]).map((p) => (
           <button key={p} type="button" role="tab" className={`pf-tab${pane === p ? ' is-active' : ''}`} aria-selected={pane === p} onClick={() => setPane(p)}>
             {PANES[p]}
@@ -47,8 +49,9 @@ export function ModelInfoPanel(): JSX.Element {
 }
 
 function CreditsPane(): JSX.Element {
+  const tr = useTranslate();
   const notices = useDocumentState().meta.attributions ?? [];
-  return <section aria-label="Model licenses and credits">
+  return <section aria-label={tr('Model licenses and credits')}>
     <p>Keep required notices with reused files. Geometry and image exports include these notices in a ZIP.</p>
     {notices.length === 0 ? <p>No Commons attribution records in this model.</p> : notices.map(a => <article key={`${a.modelId}:${a.revision}:${a.assetId}`}>
       <h3>{a.title}</h3><p>By {a.creator}</p>
@@ -56,7 +59,7 @@ function CreditsPane(): JSX.Element {
       {a.licenses.map((l, i) => <div key={i}>{l.url ? <a href={l.url} target="_blank" rel="noreferrer">{l.name}</a> : <strong>{l.name}</strong>}
         {l.conditions.length > 0 && <ul>{l.conditions.map((condition, j) => <li key={j}>{condition}</li>)}</ul>}</div>)}
       {a.credits.map((c, i) => <p key={i}>{c.url ? <a href={c.url} target="_blank" rel="noreferrer">{c.name}</a> : c.name}: {c.text}</p>)}
-      <small>Model {a.modelId} · Revision {a.revision}</small>
+      <small>{tr('Model')} {a.modelId} · Revision {a.revision}</small>
     </article>)}
   </section>;
 }
@@ -70,6 +73,7 @@ const FONT_SIZES: readonly number[] = [6, 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 
  * Dimensions, which gives them to the selected dimensions.
  */
 function DimensionsPane(): JSX.Element {
+  const tr = useTranslate();
   const app = useApp();
   const style = dimensionStyleOf(useDocumentState());
   const selected = useSelectionRefs().filter((r) => r.kind === 'dimension').length;
@@ -82,29 +86,29 @@ function DimensionsPane(): JSX.Element {
   };
   return (
     <>
-      <div className="pf-form-section">Text</div>
+      <div className="pf-form-section">{tr('Text')}</div>
       <div className="pf-form-row">
-        <span className="pf-form-label">Size</span>
+        <span className="pf-form-label">{tr('Size')}</span>
         <select className="pf-form-select" aria-label="Dimension text size" value={style.fontSizePt} onChange={(e) => set({ fontSizePt: Number(e.target.value) })}>
           {sizes.map((n) => <option key={n} value={n}>{`${n} pt`}</option>)}
         </select>
       </div>
       <div className="pf-form-row">
-        <span className="pf-form-label">Alignment</span>
+        <span className="pf-form-label">{tr('Alignment')}</span>
         <select className="pf-form-select" aria-label="Dimension text alignment" value={style.align} onChange={(e) => set({ align: e.target.value })}>
           {ALIGNMENTS.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
         </select>
       </div>
-      <div className="pf-form-section">Leader lines</div>
+      <div className="pf-form-section">{tr('Leader lines')}</div>
       <div className="pf-form-row">
-        <span className="pf-form-label">Endpoints</span>
+        <span className="pf-form-label">{tr('Endpoints')}</span>
         <select className="pf-form-select" aria-label="Dimension endpoints" value={style.arrow} onChange={(e) => set({ arrow: e.target.value })}>
           {ENDPOINTS.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
         </select>
       </div>
       <p className="pf-form-note">New dimensions use these settings.</p>
       <div className="pf-form-actions">
-        <button type="button" className="pf-btn" disabled={selected === 0} onClick={update}>Update Selected Dimensions</button>
+        <button type="button" className="pf-btn" disabled={selected === 0} onClick={update}>{tr('Update Selected Dimensions')}</button>
       </div>
       <p className="pf-form-note" role="status">{status}</p>
     </>
@@ -112,6 +116,7 @@ function DimensionsPane(): JSX.Element {
 }
 
 function UnitsPane(): JSX.Element {
+  const tr = useTranslate();
   const app = useApp();
   const units = useDocumentState().meta.units;
   const set = (patch: UnitsPatch) => app.commands.tryExecute('model.setUnits', { patch });
@@ -128,7 +133,7 @@ function UnitsPane(): JSX.Element {
   const angleSnaps = units.angleSnap !== null && !ANGLE_SNAPS.includes(units.angleSnap) ? [...ANGLE_SNAPS, units.angleSnap].sort((a, b) => a - b) : ANGLE_SNAPS;
   return (
     <>
-      <div className="pf-form-section">Length units</div>
+      <div className="pf-form-section">{tr('Length units')}</div>
       {select('Format', units.format, FORMATS, (v) => set({ format: v as LengthFormat }))}
       {select('Length', units.lengthUnit, LENGTH_UNITS, (v) => set({ lengthUnit: v as LengthUnit }), fixedUnit)}
       {select('Precision', units.lengthPrecision, range(6).map((n) => [n, lengthPrecisionLabel(units, n)] as const), (v) => set({ lengthPrecision: Number(v) }))}
@@ -204,6 +209,7 @@ export function purgeSummary(r: PurgeUnusedResult): string {
 }
 
 function StatisticsPane(): JSX.Element {
+  const tr = useTranslate();
   const app = useApp();
   const state = useDocumentState();
   const [nested, setNested] = useState(false);
@@ -219,7 +225,7 @@ function StatisticsPane(): JSX.Element {
         <input type="checkbox" checked={nested} onChange={(e) => setNested(e.target.checked)} />
         Show nested components
       </label>
-      <table className="pf-model-stats" aria-label="Statistics">
+      <table className="pf-model-stats" aria-label={tr('Statistics')}>
         <tbody>
           {STATISTICS.map(([key, label]) => (
             <tr key={key}><th scope="row">{label}</th><td>{counts[key]}</td></tr>

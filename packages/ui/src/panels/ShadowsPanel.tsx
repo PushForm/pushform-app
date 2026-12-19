@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { clampDay, dayOfYear, monthDayOf } from '@pushform/commands';
@@ -50,6 +51,7 @@ const utcLabel = (h: number): string => `UTC${h >= 0 ? '+' : '−'}${String(Math
  * toggles. All edits go through `shadows.set`.
  */
 export function ShadowsPanel(): JSX.Element {
+  const tr = useTranslate();
   const app = useApp();
   const state = useDocumentState();
   useEffect(() => installUiServices(app.commands), [app]);
@@ -78,8 +80,8 @@ export function ShadowsPanel(): JSX.Element {
         Show Shadows
       </label>
       <div className="pf-form-row">
-        <span className="pf-form-label">Time zone</span>
-        <select className="pf-form-select" aria-label="UTC offset" value={s.utcOffsetHours} onChange={(e) => set({ utcOffsetHours: Number(e.target.value) })}>
+        <span className="pf-form-label">{tr('Time zone')}</span>
+        <select className="pf-form-select" aria-label={tr('UTC offset')} value={s.utcOffsetHours} onChange={(e) => set({ utcOffsetHours: Number(e.target.value) })}>
           {UTC_OFFSETS.map((h) => (
             <option key={h} value={h}>
               {utcLabel(h)}
@@ -88,9 +90,9 @@ export function ShadowsPanel(): JSX.Element {
         </select>
       </div>
       <div className="pf-form-row">
-        <span className="pf-form-label">Time</span>
+        <span className="pf-form-label">{tr('Time')}</span>
         <div className="pf-form-range">
-          <input type="range" aria-label="Time of day" min={0} max={1439} step={5} value={s.time} onChange={(e) => set({ time: Number(e.target.value) })} />
+          <input type="range" aria-label={tr('Time of day')} min={0} max={1439} step={5} value={s.time} onChange={(e) => set({ time: Number(e.target.value) })} />
           <input
             className="pf-form-input"
             aria-label="Time (HH:MM)"
@@ -105,11 +107,11 @@ export function ShadowsPanel(): JSX.Element {
         </div>
       </div>
       <div className="pf-form-row">
-        <span className="pf-form-label">Date</span>
+        <span className="pf-form-label">{tr('Date')}</span>
         <div className="pf-form-range">
           <input
             type="range"
-            aria-label="Day of year"
+            aria-label={tr('Day of year')}
             min={1}
             max={366}
             value={dayOfYear(s.month, s.day)}
@@ -132,16 +134,16 @@ export function ShadowsPanel(): JSX.Element {
         </div>
       </div>
       <div className="pf-form-row">
-        <span className="pf-form-label">Light</span>
+        <span className="pf-form-label">{tr('Light')}</span>
         <div className="pf-form-range">
-          <input type="range" aria-label="Light" min={0} max={100} value={s.light} onChange={(e) => set({ light: Number(e.target.value) })} />
+          <input type="range" aria-label={tr('Light')} min={0} max={100} value={s.light} onChange={(e) => set({ light: Number(e.target.value) })} />
           <span>{s.light}</span>
         </div>
       </div>
       <div className="pf-form-row">
-        <span className="pf-form-label">Dark</span>
+        <span className="pf-form-label">{tr('Dark')}</span>
         <div className="pf-form-range">
-          <input type="range" aria-label="Dark" min={0} max={100} value={s.dark} onChange={(e) => set({ dark: Number(e.target.value) })} />
+          <input type="range" aria-label={tr('Dark')} min={0} max={100} value={s.dark} onChange={(e) => set({ dark: Number(e.target.value) })} />
           <span>{s.dark}</span>
         </div>
       </div>
@@ -149,7 +151,7 @@ export function ShadowsPanel(): JSX.Element {
         <input type="checkbox" checked={s.useSunForShading} onChange={(e) => set({ useSunForShading: e.target.checked })} />
         Use sun for shading
       </label>
-      <div className="pf-form-section">Display</div>
+      <div className="pf-form-section">{tr('Display')}</div>
       <label className="pf-form-check">
         <input type="checkbox" checked={s.onFaces} onChange={(e) => set({ onFaces: e.target.checked })} />
         On faces
@@ -163,7 +165,7 @@ export function ShadowsPanel(): JSX.Element {
         From edges
       </label>
       <p className="pf-form-note">
-        Location {s.latitude.toFixed(3)}, {s.longitude.toFixed(3)} (north {s.northAngle}°). Set it with <code>shadows.setLocation</code>.
+        {tr('Location')} {s.latitude.toFixed(3)}, {s.longitude.toFixed(3)} (north {s.northAngle}°). Set it with <code>shadows.setLocation</code>.
       </p>
     </div>
   );

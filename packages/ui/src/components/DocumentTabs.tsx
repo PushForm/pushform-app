@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useRef, useState } from 'react';
 import type { JSX, ReactNode } from 'react';
 import type { DocumentSession } from '../session';
@@ -17,6 +18,7 @@ export function DocumentTabs({
   onClose?: (id: string) => void;
   onNewLayout: () => void;
 }): JSX.Element {
+  const tr = useTranslate();
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const cancelRename = useRef(false);
   const commitRename = (): void => {
@@ -24,7 +26,7 @@ export function DocumentTabs({
     setEditing(null);
   };
   return (
-    <nav className="pf-document-tabs" aria-label="Open documents" data-tauri-drag-region>
+    <nav className="pf-document-tabs" aria-label={tr('Open documents')} data-tauri-drag-region>
       <NewDocumentButton onNewDrawing={() => { if (allowOpeningDocument()) session.newDrawing(); }} onNewModel={() => { if (allowOpeningDocument()) session.newModel(); }} onNewLayout={onNewLayout} />
       {session.tabs.map((tab) => {
         const name = displayDocumentName(tab);
@@ -36,7 +38,7 @@ export function DocumentTabs({
           >
             {editing?.id === tab.id ? <input
               className="pf-document-tab-rename"
-              aria-label="Document name"
+              aria-label={tr('Document name')}
               autoFocus
               value={editing.name}
               onFocus={event => event.currentTarget.select()}
@@ -51,20 +53,20 @@ export function DocumentTabs({
               type="button"
               className="pf-document-tab-select"
               data-guidance-id={`tab:${tab.id}`}
-              aria-label={`${typeLabel}: ${name}`}
+              aria-label={`${tr(typeLabel)}: ${name}`}
               aria-current={!activeExtra && tab.id === session.activeId ? 'page' : undefined}
               onClick={() => { session.activate(tab.id); onActivate?.(); }}
               onDoubleClick={() => { cancelRename.current = false; setEditing({ id: tab.id, name }); }}
             >
               <Icon name={tab.type === 'model' ? 'document-model' : tab.doc.state.settings.drawing ? 'document-drawing' : 'document-layout'} size={16} />
               <span className="pf-document-tab-name">{name}</span>
-              {session.isDirty(tab) ? <span className="pf-document-tab-dirty" aria-label="Unsaved changes">•</span> : null}
+              {session.isDirty(tab) ? <span className="pf-document-tab-dirty" aria-label={tr('Unsaved changes')}>•</span> : null}
             </button>}
             {session.tabs.length > 1 ? (
               <button
                 type="button"
                 className="pf-document-tab-close"
-                aria-label={`Close ${name}`}
+                aria-label={`${tr('Close')} ${name}`}
                 onClick={() => {
                   if (onClose) onClose(tab.id);
                   else if (!session.isDirty(tab)) session.close(tab.id);
@@ -95,6 +97,7 @@ function NewDocumentButton({
   onNewModel: () => void;
   onNewLayout: () => void;
 }): JSX.Element {
+  const tr = useTranslate();
   const [menu, setMenu] = useState<{ left: number; top: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -130,7 +133,7 @@ function NewDocumentButton({
       <button
         type="button"
         className="pf-document-new"
-        aria-label="New document"
+        aria-label={tr('New document')}
         aria-haspopup="menu"
         aria-expanded={menu !== null}
         onClick={(e) => {
@@ -148,20 +151,20 @@ function NewDocumentButton({
         <ul
           className="pf-menu pf-document-new-menu"
           role="menu"
-          aria-label="New document"
+          aria-label={tr('New document')}
           style={{ left: menu.left, top: menu.top }}
         >
           <li role="none">
             <button type="button" role="menuitem" className="pf-menu-item" onClick={() => choose(onNewModel)}>
               <Icon name="document-model" size={16} />
-              <span>Model</span>
+              <span>{tr('Model')}</span>
             </button>
           </li>
-          <li role="none"><button type="button" role="menuitem" className="pf-menu-item" onClick={() => choose(onNewDrawing)}><Icon name="document-drawing" size={16} /><span>Drawing</span></button></li>
+          <li role="none"><button type="button" role="menuitem" className="pf-menu-item" onClick={() => choose(onNewDrawing)}><Icon name="document-drawing" size={16} /><span>{tr('Drawing')}</span></button></li>
           <li role="none">
             <button type="button" role="menuitem" className="pf-menu-item" onClick={() => choose(onNewLayout)}>
               <Icon name="document-layout" size={16} />
-              <span>Layout</span>
+              <span>{tr('Layout')}</span>
             </button>
           </li>
         </ul>

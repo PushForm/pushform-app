@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useState } from 'react';
 import type { FormEvent, JSX } from 'react';
 import { formatLength, parseLength } from '@pushform/core';
@@ -41,6 +42,7 @@ const ALIGNS: readonly { value: Text3DAlign; label: string }[] = [
  * component and hands it to the cursor; a click places it.
  */
 export function Text3DDialog({ onClose }: { onClose: () => void }): JSX.Element {
+  const tr = useTranslate();
   const app = useApp();
   const units = app.document.doc.state.meta.units;
   const first = defaults(units);
@@ -82,7 +84,7 @@ export function Text3DDialog({ onClose }: { onClose: () => void }): JSX.Element 
         <textarea
           id="pf-t3d-text"
           className="pf-dialog-input"
-          aria-label="Text"
+          aria-label={tr('Text')}
           rows={3}
           placeholder="Enter text"
           value={text}
@@ -136,7 +138,7 @@ export function Text3DDialog({ onClose }: { onClose: () => void }): JSX.Element 
         ) : null}
         <div className="pf-dialog-actions">
           <button type="button" className="pf-dialog-btn" onClick={onClose}>
-            Cancel
+            {tr('Cancel')}
           </button>
           <button type="submit" className="pf-dialog-btn is-primary" disabled={busy}>
             Place

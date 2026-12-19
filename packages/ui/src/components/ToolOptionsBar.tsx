@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { JSX, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import { parseVcb } from '@pushform/commands';
@@ -88,6 +89,7 @@ export function ToolOptionsBar(): JSX.Element {
  * is placing a point the whole bar lets it through.
  */
 export function ToolOptionsBarView({ tool, settings, placing = false, applied: appliedIn = false, mac, onSetting, read, onLeave, children, hasEditableContent = Boolean(children) }: ToolOptionsBarProps): JSX.Element {
+  const tr = useTranslate();
   const shown = hasEditableContent || settings.some(c => {
     switch (c.kind) {
       case 'note': return false;
@@ -169,11 +171,11 @@ export function ToolOptionsBarView({ tool, settings, placing = false, applied: a
   const controls = (items: readonly ToolSetting[]) => items.map((c) => <Control key={c.id} read={read} c={c} mac={mac} asList={fold >= 2} send={send} />);
   const cls = [TOOL_OPTIONS_CLASS, shown ? 'is-shown' : '', applied ? 'is-applied' : '', placing ? 'is-placing' : '', resting && !placing ? 'is-resting' : ''].filter(Boolean).join(' ');
   return (
-    <div ref={root} className={cls} role="toolbar" aria-label={`${view.title} options`} aria-hidden={!shown} inert={!shown} onKeyDown={onKeyDown}>
-      <span className="pf-tob-tool" title={view.title}>
+    <div ref={root} className={cls} role="toolbar" aria-label={tr('{name} options').replace('{name}', tr(view.title))} aria-hidden={!shown} inert={!shown} onKeyDown={onKeyDown}>
+      <span className="pf-tob-tool" title={tr(view.title)}>
         <Icon name={`tool-${view.id}`} size={16} />
         {applied ? <span aria-hidden="true">✓</span> : null}
-        {fold < 1 ? <span>{applied ? `${view.title} applied` : view.title}</span> : null}
+        {fold < 1 ? <span>{applied ? tr('{name} applied').replace('{name}', tr(view.title)) : tr(view.title)}</span> : null}
       </span>
       {controls(visible.filter(shortcut))}
       {content ? <span className="pf-tob-custom" data-tob-control>{content}</span> : null}
@@ -191,10 +193,10 @@ export function ToolOptionsBarView({ tool, settings, placing = false, applied: a
               setMoreAt((at) => (at ? null : { top: r.bottom + 4, right: window.innerWidth - r.right }));
             }}
           >
-            More
+            {tr('More')}
           </button>
           {moreAt ? (
-            <span className="pf-tob-more-pop" role="group" aria-label="More options" style={moreAt}>
+            <span className="pf-tob-more-pop" role="group" aria-label={tr('More options')} style={moreAt}>
               {[...overflow.filter(shortcut), ...overflow.filter((c) => !shortcut(c))].map((c) => <Control key={c.id} read={read} c={c} mac={mac} asList send={send} />)}
             </span>
           ) : null}
@@ -210,6 +212,7 @@ export function keyLabel(key: ToolSettingKey, mac: boolean): string {
 }
 
 function Control({ read, c, mac, asList, send }: { read: ToolOptionsBarProps['read']; c: ToolSetting; mac: boolean; asList: boolean; send: (id: string, value: ToolSettingValue, refocus?: boolean) => void }): JSX.Element {
+  const tr = useTranslate();
   switch (c.kind) {
     case 'modifier':
       return <MomentaryButton c={c} mac={mac} send={send} />;
@@ -218,9 +221,9 @@ function Control({ read, c, mac, asList, send }: { read: ToolOptionsBarProps['re
       if (c.display === 'menu' || (asList && c.display === 'icons')) {
         return (
           <label className="pf-tob-item">
-            <span className="pf-tob-label">{c.label}</span>
+            <span className="pf-tob-label">{tr(c.label)}</span>
             <select data-tob-control value={c.value} onChange={(e) => send(c.id, e.target.value, true)}>
-              {c.options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
+              {c.options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{tr(o.label)}</option>)}
             </select>
             {key}
           </label>
@@ -230,7 +233,7 @@ function Control({ read, c, mac, asList, send }: { read: ToolOptionsBarProps['re
       const picked = c.options.find((o) => o.value === c.value);
       return (
         <span className="pf-tob-item">
-          <span className={`pf-tob-seg${icons ? ' is-icons' : ''}`} role="radiogroup" aria-label={c.label}>
+          <span className={`pf-tob-seg${icons ? ' is-icons' : ''}`} role="radiogroup" aria-label={tr(c.label)}>
             {c.options.map((o) => (
               <button
                 key={o.value}
@@ -238,12 +241,12 @@ function Control({ read, c, mac, asList, send }: { read: ToolOptionsBarProps['re
                 role="radio"
                 data-tob-control
                 aria-checked={o.value === c.value}
-                aria-label={o.label}
-                title={o.disabled && o.reason ? `${o.label}: ${o.reason}` : o.label}
+                aria-label={tr(o.label)}
+                title={o.disabled && o.reason ? `${tr(o.label)}: ${o.reason}` : tr(o.label)}
                 disabled={o.disabled}
                 onClick={() => send(c.id, o.value, true)}
               >
-                {icons ? <Icon name={o.icon ?? o.value} size={18} /> : o.label}
+                {icons ? <Icon name={o.icon ?? o.value} size={18} /> : tr(o.label)}
               </button>
             ))}
           </span>
@@ -258,14 +261,14 @@ function Control({ read, c, mac, asList, send }: { read: ToolOptionsBarProps['re
       return (
         <button type="button" className="pf-tob-toggle" data-tob-control aria-pressed={c.on} onClick={() => send(c.id, !c.on, true)}>
           <span className="pf-tob-check" aria-hidden="true" />
-          {c.label}
+          {tr(c.label)}
           {c.key ? <kbd className="pf-tob-key">{keyLabel(c.key, mac)}</kbd> : null}
         </button>
       );
     case 'action':
       return (
         <button type="button" className={`pf-tob-action${c.primary ? ' is-primary' : ''}`} data-tob-control disabled={c.disabled} onClick={() => send(c.id, undefined, true)}>
-          {c.label}
+          {tr(c.label)}
         </button>
       );
     case 'note':
@@ -275,6 +278,7 @@ function Control({ read, c, mac, asList, send }: { read: ToolOptionsBarProps['re
 
 /** A press holds the modifier; release, cancellation, blur or removal always releases it. */
 function MomentaryButton({ c, mac, send }: { c: Extract<ToolSetting, { kind: 'modifier' }>; mac: boolean; send: (id: string, value: ToolSettingValue) => void }): JSX.Element {
+  const tr = useTranslate();
   const down = useRef(false);
   const latest = useRef(send);
   latest.current = send;
@@ -300,16 +304,17 @@ function MomentaryButton({ c, mac, send }: { c: Extract<ToolSetting, { kind: 'mo
     latest.current(c.id, true);
   };
   return <button type="button" className="pf-tob-toggle pf-tob-momentary" data-tob-control
-    aria-pressed={c.held} disabled={c.disabled} title={`Hold ${c.label}`}
+    aria-pressed={c.held} disabled={c.disabled} title={`Hold ${tr(c.label)}`}
     onPointerDown={(e) => { if (e.button === 0) { e.preventDefault(); press(); } }}
     onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); press(); } }}
     onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); release(); } }}
     onBlur={release}>
-    {c.label}<kbd className="pf-tob-key">{c.key === 'shift' ? 'Shift' : keyLabel(c.key, mac)}</kbd>
+    {tr(c.label)}<kbd className="pf-tob-key">{c.key === 'shift' ? 'Shift' : keyLabel(c.key, mac)}</kbd>
   </button>;
 }
 
 function QuantityField({ read, c, send }: { read: ToolOptionsBarProps['read']; c: Extract<ToolSetting, { kind: 'quantity' }>; send: (id: string, value: ToolSettingValue, refocus?: boolean) => void }): JSX.Element {
+  const tr = useTranslate();
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState(false);
   const commit = (refocus: boolean) => {
@@ -325,7 +330,7 @@ function QuantityField({ read, c, send }: { read: ToolOptionsBarProps['read']; c
   };
   return (
     <label className="pf-tob-item">
-      <span className="pf-tob-label">{c.label}</span>
+      <span className="pf-tob-label">{tr(c.label)}</span>
       <input
         data-tob-control
         className={`pf-tob-input${error ? ' is-error' : ''}`}

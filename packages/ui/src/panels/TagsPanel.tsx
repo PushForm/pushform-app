@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { JSX, KeyboardEvent } from 'react';
 import { AiOutlineFolderAdd } from 'react-icons/ai';
@@ -60,6 +61,7 @@ interface TagRowProps {
 }
 
 function TagRow(p: TagRowProps): JSX.Element {
+  const tr = useTranslate();
   const app = useApp();
   const { tag } = p;
   const run = (id: string, params: unknown) => app.commands.tryExecute(id, params);
@@ -92,7 +94,7 @@ function TagRow(p: TagRowProps): JSX.Element {
         <Icon name="pencil" size={13} />
       </button>
       {p.renaming ? (
-        <InlineName value={tag.name} label="Tag name" onDone={p.onRename} />
+        <InlineName value={tag.name} label={tr('Tag name')} onDone={p.onRename} />
       ) : (
         <span className="pf-tag-name" onDoubleClick={p.onStartRename} title={`${tag.name} (${p.uses} ${p.uses === 1 ? 'entity' : 'entities'})`}>
           {tag.name}
@@ -131,6 +133,7 @@ type DeleteChoice = 'untagged' | 'current' | 'delete';
  * "what happens to the entities" choice inline); filter; Color by Tag; Select All and Purge actions.
  */
 export function TagsPanel(): JSX.Element {
+  const tr = useTranslate();
   const app = useApp();
   const state = useDocumentState();
   const activeTagId = useAppStore((s) => s.display.activeTagId);
@@ -226,7 +229,7 @@ export function TagsPanel(): JSX.Element {
         {renamingFolderId === folder.id ? (
           <InlineName
             value={folder.name}
-            label="Folder name"
+            label={tr('Folder name')}
             onDone={(name) => {
               setRenamingFolderId(null);
               if (name !== null && name.trim() && name.trim() !== folder.name) run('tag.folder.rename', { id: folder.id, name });
@@ -273,17 +276,17 @@ export function TagsPanel(): JSX.Element {
   return (
     <div className="pf-outliner pf-tags">
       <div className="pf-outliner-head">
-        <button type="button" className="pf-iconbtn" aria-label="Add Tag" title="Add Tag" onClick={addTag}>
+        <button type="button" className="pf-iconbtn" aria-label={tr('Add Tag')} title={tr('Add Tag')} onClick={addTag}>
           <Icon name="plus" size={16} />
         </button>
-        <button type="button" className="pf-iconbtn" aria-label="Add Folder" title="Add Folder" onClick={addFolder}>
+        <button type="button" className="pf-iconbtn" aria-label={tr('Add Folder')} title={tr('Add Folder')} onClick={addFolder}>
           <AiOutlineFolderAdd size={16} aria-hidden="true" />
         </button>
         <button
           type="button"
           className="pf-iconbtn"
-          aria-label="Delete Tag"
-          title="Delete"
+          aria-label={tr('Delete Tag')}
+          title={tr('Delete')}
           disabled={!canDelete}
           onClick={() => {
             if (selectedFolder) setDeleting(selectedFolder.id);
@@ -292,11 +295,11 @@ export function TagsPanel(): JSX.Element {
         >
           <Icon name="minus" size={16} />
         </button>
-        <input className="pf-outliner-filter" placeholder="Filter" aria-label="Filter tags" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <input className="pf-outliner-filter" placeholder={tr('Filter')} aria-label={tr('Filter tags')} value={filter} onChange={(e) => setFilter(e.target.value)} />
 
       </div>
       {deleting !== null ? (
-        <div className="pf-tag-delete" role="group" aria-label="Delete tag">
+        <div className="pf-tag-delete" role="group" aria-label={tr('Delete tag')}>
           <div className="pf-form-note">
             {state.tags.has(deleting as never)
               ? `Delete "${state.tags.get(deleting as never)?.name}". Entities on this tag:`
@@ -321,21 +324,21 @@ export function TagsPanel(): JSX.Element {
               </button>
             )}
             <button type="button" className="pf-btn" onClick={() => setDeleting(null)}>
-              Cancel
+              {tr('Cancel')}
             </button>
           </div>
         </div>
       ) : null}
-      <div className="pf-outliner-tree pf-tag-list" role="table" aria-label="Tags">
-        {rows.length ? rows : <div className="pf-outliner-empty">No tags match.</div>}
+      <div className="pf-outliner-tree pf-tag-list" role="table" aria-label={tr('Tags')}>
+        {rows.length ? rows : <div className="pf-outliner-empty">{tr('No tags match.')}</div>}
       </div>
       <label className="pf-form-check">
         <input type="checkbox" checked={colorByTag} onChange={(e) => run('view.colorByTag', { value: e.target.checked })} />
         Color by Tag
       </label>
       <div className="pf-form-actions">
-        <button type="button" className="pf-btn" title="Select all objects with the selected tag" onClick={() => run('tag.selectAll', { id: selectedTag ? selectedTag.id : effectiveActive })}>Select All</button>
-        <button type="button" className="pf-btn" title="Remove unused tags and empty folders" onClick={() => run('tag.purge')}>Purge</button>
+        <button type="button" className="pf-btn" title={tr('Select all objects with the selected tag')} onClick={() => run('tag.selectAll', { id: selectedTag ? selectedTag.id : effectiveActive })}>{tr('Select All')}</button>
+        <button type="button" className="pf-btn" title={tr('Remove unused tags and empty folders')} onClick={() => run('tag.purge')}>{tr('Purge')}</button>
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useState } from 'react';
 import type { JSX, KeyboardEvent, ReactNode } from 'react';
 import { parseLength, type TagId } from '@pushform/core';
@@ -46,10 +47,11 @@ function Swatch({ material, label, onApply }: { material: Material | null; label
 
 /** The selection's tag; choosing one assigns it to everything selected. A mixed selection shows a blank. */
 function TagSelect({ state, tagId, refs }: { state: DocumentState; tagId: TagId | null; refs: readonly EntityRef[] }): JSX.Element {
+  const tr = useTranslate();
   const app = useApp();
   const value = tagId === null ? '' : String(tagId);
   return (
-    <select className="pf-ei-select" value={value} aria-label="Tag"
+    <select className="pf-ei-select" value={value} aria-label={tr('Tag')}
       onChange={(e) => { if (e.target.value !== '') app.commands.tryExecute('tag.assign', { refs, tagId: Number(e.target.value) }); }}>
       {tagId === null ? <option value="">—</option> : null}
       {[...state.tags.values()].map((t) => (
@@ -138,41 +140,43 @@ function MeasureInput({ value, label, parse, onCommit }: { value: string; label:
 
 /** Cast Shadows and Receive Shadows for solids, groups and components. */
 function ShadowChecks({ refs, cast, receive }: { refs: readonly EntityRef[]; cast: boolean; receive: boolean }): JSX.Element {
+  const tr = useTranslate();
   const app = useApp();
   return (
     <>
-      <Check label="Cast Shadows" checked={cast} onChange={(v) => app.commands.tryExecute('entity.setShadows', { refs, cast: v })} />
-      <Check label="Receive Shadows" checked={receive} onChange={(v) => app.commands.tryExecute('entity.setShadows', { refs, receive: v })} />
+      <Check label={tr('Cast Shadows')} checked={cast} onChange={(v) => app.commands.tryExecute('entity.setShadows', { refs, cast: v })} />
+      <Check label={tr('Receive Shadows')} checked={receive} onChange={(v) => app.commands.tryExecute('entity.setShadows', { refs, receive: v })} />
     </>
   );
 }
 
 function InstanceFields({ state, info }: { state: DocumentState; info: InstanceInfo }): JSX.Element {
+  const tr = useTranslate();
   const app = useApp();
   const units = state.meta.units;
   const run = (id: string, params: unknown) => app.commands.tryExecute(id, params);
   return (
     <>
       {!info.isGroup ? (
-        <Row label="Definition">
+        <Row label={tr('Definition')}>
           <EditableText
             value={info.definitionName}
-            label="Definition name"
+            label={tr('Definition name')}
             onCommit={(name) => run('definition.rename', { definitionId: info.definitionId, name })}
           />
         </Row>
       ) : null}
-      <Row label="Instance">
-        <EditableText value={info.instanceName} label="Instance name" placeholder={info.definitionName} onCommit={(name) => run('instance.rename', { ref: info.ref, name })} />
+      <Row label={tr('Instance')}>
+        <EditableText value={info.instanceName} label={tr('Instance name')} placeholder={info.definitionName} onCommit={(name) => run('instance.rename', { ref: info.ref, name })} />
       </Row>
-      <Row label="Instances">{`${info.count} in model`}</Row>
-      <Row label="Tag">
+      <Row label={tr('Instances')}>{`${info.count} in model`}</Row>
+      <Row label={tr('Tag')}>
         <TagSelect state={state} tagId={info.tagId} refs={[info.ref]} />
       </Row>
-      {info.volume !== null ? <Row label="Volume">{formatVolume(info.volume, units)}</Row> : null}
+      {info.volume !== null ? <Row label={tr('Volume')}>{formatVolume(info.volume, units)}</Row> : null}
       <div className="pf-ei-checks">
-        <Check label="Hidden" checked={info.hidden} onChange={(hidden) => run('instance.setHidden', { refs: [info.ref], hidden })} />
-        <Check label="Locked" checked={info.locked} onChange={(locked) => run('instance.setLocked', { refs: [info.ref], locked })} />
+        <Check label={tr('Hidden')} checked={info.hidden} onChange={(hidden) => run('instance.setHidden', { refs: [info.ref], hidden })} />
+        <Check label={tr('Locked')} checked={info.locked} onChange={(locked) => run('instance.setLocked', { refs: [info.ref], locked })} />
         <ShadowChecks refs={[info.ref]} cast={info.castShadows} receive={info.receiveShadows} />
       </div>
     </>
@@ -183,6 +187,7 @@ function InstanceFields({ state, info }: { state: DocumentState; info: InstanceI
 const GEOMETRY_KINDS: ReadonlySet<EntityRef['kind']> = new Set(['edge', 'imprintEdge', 'sketchEdge', 'face', 'sketchFace']);
 
 function Fields({ state, info, refs }: { state: DocumentState; info: EntityInfo; refs: readonly EntityRef[] }): JSX.Element | null {
+  const tr = useTranslate();
   const app = useApp();
   const activeMaterialId = useAppStore((s) => s.activeMaterialId);
   const units = state.meta.units;
@@ -198,7 +203,7 @@ function Fields({ state, info, refs }: { state: DocumentState; info: EntityInfo;
   const length = (text: string): number | null => { const m = parseLength(text, units.lengthUnit); return m !== null && m > 0 ? m : null; };
   switch (info.kind) {
     case 'empty':
-      return <p className="pf-ei-muted">Select an entity to see its properties.</p>;
+      return <p className="pf-ei-muted">{tr('Select an entity to see its properties.')}</p>;
     case 'instance':
       return <InstanceFields state={state} info={info} />;
     case 'edge': {
@@ -210,32 +215,32 @@ function Fields({ state, info, refs }: { state: DocumentState; info: EntityInfo;
       const curve = info.curve;
       return (
         <>
-          <Row label="Tag">
+          <Row label={tr('Tag')}>
             <TagSelect state={state} tagId={info.tagId} refs={refs} />
           </Row>
-          <Row label="Length">
+          <Row label={tr('Length')}>
             {info.lengthEditable
-              ? <MeasureInput value={formatLength(info.length, units)} label="Length" parse={length}
+              ? <MeasureInput value={formatLength(info.length, units)} label={tr('Length')} parse={length}
                 onCommit={(meters) => run('sketch.setEdgeLength', { id: edge.id, length: meters })} />
-              : <input className="pf-ei-input" value={formatLength(info.length, units)} readOnly aria-label="Length" />}
+              : <input className="pf-ei-input" value={formatLength(info.length, units)} readOnly aria-label={tr('Length')} />}
           </Row>
           {curve ? (
             <>
-              <Row label="Radius">
-                <MeasureInput value={formatLength(curve.radius, units)} label="Radius" parse={length}
+              <Row label={tr('Radius')}>
+                <MeasureInput value={formatLength(curve.radius, units)} label={tr('Radius')} parse={length}
                   onCommit={(radius) => run('sketch.setCurveRadius', { curveId: curve.id, radius })} />
               </Row>
-              <Row label="Segments">
-                <MeasureInput value={String(curve.segments)} label="Segments"
+              <Row label={tr('Segments')}>
+                <MeasureInput value={String(curve.segments)} label={tr('Segments')}
                   parse={(text) => { const n = Number(text.trim()); return Number.isInteger(n) && n >= (curve.kind === 'arc' ? 1 : 3) && n <= 999 ? n : null; }}
                   onCommit={(segments) => run('sketch.setCurveSegments', { curveId: curve.id, segments })} />
               </Row>
             </>
           ) : null}
           <div className="pf-ei-checks">
-            <Check label="Soft" checked={info.soft} onChange={(v) => setFlag('soft', v)} />
-            <Check label="Smooth" checked={info.smooth} onChange={(v) => setFlag('smooth', v)} />
-            <Check label="Hidden" checked={info.hidden} onChange={setHidden} />
+            <Check label={tr('Soft')} checked={info.soft} onChange={(v) => setFlag('soft', v)} />
+            <Check label={tr('Smooth')} checked={info.smooth} onChange={(v) => setFlag('smooth', v)} />
+            <Check label={tr('Hidden')} checked={info.hidden} onChange={setHidden} />
           </div>
         </>
       );
@@ -243,32 +248,32 @@ function Fields({ state, info, refs }: { state: DocumentState; info: EntityInfo;
     case 'face':
       return (
         <>
-          <Row label="Tag">
+          <Row label={tr('Tag')}>
             <TagSelect state={state} tagId={info.tagId} refs={refs} />
           </Row>
-          <Row label="Area">{formatArea(info.area, units)}</Row>
-          <Row label="Front">
+          <Row label={tr('Area')}>{formatArea(info.area, units)}</Row>
+          <Row label={tr('Front')}>
             <Swatch material={info.front} label="Front material" onApply={faceRef ? () => paint('front') : undefined} />
           </Row>
-          <Row label="Back">
+          <Row label={tr('Back')}>
             <Swatch material={info.back} label="Back material" onApply={faceRef ? () => paint('back') : undefined} />
           </Row>
           <div className="pf-ei-checks">
-            <Check label="Hidden" checked={info.hidden} onChange={setHidden} />
+            <Check label={tr('Hidden')} checked={info.hidden} onChange={setHidden} />
           </div>
         </>
       );
     case 'body':
       return (
         <>
-          <Row label="Tag">
+          <Row label={tr('Tag')}>
             <TagSelect state={state} tagId={info.tagId} refs={refs} />
           </Row>
-          {info.volume !== null ? <Row label="Volume">{formatVolume(info.volume, units)}</Row> : null}
-          <Row label="Faces">{info.faceCount}</Row>
-          <Row label="Edges">{info.edgeCount}</Row>
+          {info.volume !== null ? <Row label={tr('Volume')}>{formatVolume(info.volume, units)}</Row> : null}
+          <Row label={tr('Faces')}>{info.faceCount}</Row>
+          <Row label={tr('Edges')}>{info.edgeCount}</Row>
           <div className="pf-ei-checks">
-            <Check label="Hidden" checked={info.hidden} onChange={(hidden) => run('bodies.setHidden', { refs, hidden })} />
+            <Check label={tr('Hidden')} checked={info.hidden} onChange={(hidden) => run('bodies.setHidden', { refs, hidden })} />
             <ShadowChecks refs={refs} cast={info.castShadows} receive={info.receiveShadows} />
           </div>
         </>
@@ -276,17 +281,17 @@ function Fields({ state, info, refs }: { state: DocumentState; info: EntityInfo;
     case 'meshPart':
       return (
         <>
-          <Row label="Name">{info.name}</Row>
-          <Row label="Source">{info.system ? `${info.format} · ${info.system}` : info.format}</Row>
-          <Row label="Tag">
+          <Row label={tr('Name')}>{info.name}</Row>
+          <Row label={tr('Source')}>{info.system ? `${info.format} · ${info.system}` : info.format}</Row>
+          <Row label={tr('Tag')}>
             <TagSelect state={state} tagId={info.tagId} refs={refs} />
           </Row>
           <Row label="Triangles">{info.triangleCount}</Row>
-          <Row label="Faces">{info.faceCount}</Row>
-          <Row label="Edges">{info.edgeCount}</Row>
+          <Row label={tr('Faces')}>{info.faceCount}</Row>
+          <Row label={tr('Edges')}>{info.edgeCount}</Row>
           <Row label="Placements">{info.placements}</Row>
           <div className="pf-ei-checks">
-            <Check label="Hidden" checked={info.hidden} onChange={(hidden) => run('bodies.setHidden', { refs, hidden })} />
+            <Check label={tr('Hidden')} checked={info.hidden} onChange={(hidden) => run('bodies.setHidden', { refs, hidden })} />
             <ShadowChecks refs={refs} cast={info.castShadows} receive={info.receiveShadows} />
           </div>
         </>
@@ -303,18 +308,18 @@ function Fields({ state, info, refs }: { state: DocumentState; info: EntityInfo;
       const plane = { path: [...info.ref.path], id: info.ref.id };
       return (
         <>
-          <Row label="Name">
+          <Row label={tr('Name')}>
             <EditableText value={info.name} label="Section plane name" onCommit={(name) => { if (name) app.commands.tryExecute('sectionPlane.rename', { ...plane, name }); }} />
           </Row>
-          <Row label="Symbol">
+          <Row label={tr('Symbol')}>
             <EditableText value={info.symbol} label="Section plane symbol" onCommit={(symbol) => { if (symbol) app.commands.tryExecute('sectionPlane.rename', { ...plane, symbol: symbol.slice(0, 3) }); }} />
           </Row>
-          <Row label="Tag">
+          <Row label={tr('Tag')}>
             <TagSelect state={state} tagId={info.tagId} refs={[info.ref]} />
           </Row>
           <div className="pf-ei-checks">
             <Check label="Active Cut" checked={info.active} onChange={(active) => app.commands.tryExecute('sectionPlane.setActive', { ...plane, active })} />
-            <Check label="Hidden" checked={info.hidden} onChange={(hidden) => app.commands.tryExecute('sectionPlane.setHidden', { refs: [plane], hidden })} />
+            <Check label={tr('Hidden')} checked={info.hidden} onChange={(hidden) => app.commands.tryExecute('sectionPlane.setHidden', { refs: [plane], hidden })} />
           </div>
         </>
       );
@@ -323,14 +328,14 @@ function Fields({ state, info, refs }: { state: DocumentState; info: EntityInfo;
       const ref = { kind: 'image', path: [...info.ref.path], id: info.ref.id };
       return (
         <>
-          <Row label="Name">{info.name}</Row>
-          <Row label="Width">{formatLength(info.width, units)}</Row>
-          <Row label="Height">{formatLength(info.height, units)}</Row>
+          <Row label={tr('Name')}>{info.name}</Row>
+          <Row label={tr('Width')}>{formatLength(info.width, units)}</Row>
+          <Row label={tr('Height')}>{formatLength(info.height, units)}</Row>
           {info.pixels ? <Row label="Pixels">{`${info.pixels[0]} × ${info.pixels[1]}`}</Row> : null}
-          <Row label="Tag">
+          <Row label={tr('Tag')}>
             <TagSelect state={state} tagId={info.tagId} refs={refs} />
           </Row>
-          <button type="button" className="pf-ei-action" onClick={() => app.commands.tryExecute('image.useAsMaterial', { refs: [ref] })}>Use as Material</button>
+          <button type="button" className="pf-ei-action" onClick={() => app.commands.tryExecute('image.useAsMaterial', { refs: [ref] })}>{tr('Use as Material')}</button>
         </>
       );
     }
@@ -338,20 +343,20 @@ function Fields({ state, info, refs }: { state: DocumentState; info: EntityInfo;
       const ref = { kind: 'dimension', path: [...info.ref.path], id: info.ref.id };
       return (
         <>
-          <Row label="Text">
+          <Row label={tr('Text')}>
             <EditableText value={info.text} label="Dimension text" placeholder={info.measured}
               onCommit={(text) => { if (text !== info.text) app.commands.tryExecute('dimension.edit', { ref, text }); }} />
           </Row>
           {info.type !== 'linear' ? (
-            <Row label="Type">
-              <select className="pf-ei-select" aria-label="Dimension type" value={info.type}
+            <Row label={tr('Type')}>
+              <select className="pf-ei-select" aria-label={tr('Dimension type')} value={info.type}
                 onChange={(e) => app.commands.tryExecute('dimension.edit', { ref, type: e.target.value })}>
-                <option value="radial">Radius</option>
-                <option value="diametric">Diameter</option>
+                <option value="radial">{tr('Radius')}</option>
+                <option value="diametric">{tr('Diameter')}</option>
               </select>
             </Row>
           ) : null}
-          <Row label="Tag">
+          <Row label={tr('Tag')}>
             <TagSelect state={state} tagId={info.tagId} refs={refs} />
           </Row>
         </>
@@ -359,18 +364,18 @@ function Fields({ state, info, refs }: { state: DocumentState; info: EntityInfo;
     }
     case 'other':
       return (
-        <Row label="Tag">
+        <Row label={tr('Tag')}>
           <TagSelect state={state} tagId={info.tagId} refs={refs} />
         </Row>
       );
     case 'multi':
       return (
         <>
-          <Row label="Tag">
+          <Row label={tr('Tag')}>
             <TagSelect state={state} tagId={info.tagId} refs={refs} />
           </Row>
           <div className="pf-ei-checks">
-            <Check label="Hidden" checked={info.hidden} onChange={refs.every((r) => GEOMETRY_KINDS.has(r.kind)) ? setHidden : undefined} />
+            <Check label={tr('Hidden')} checked={info.hidden} onChange={refs.every((r) => GEOMETRY_KINDS.has(r.kind)) ? setHidden : undefined} />
           </div>
         </>
       );

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useLocale, useTranslate } from '../language';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { accountSessionStorage } from '../accountPersistence';
 import { localWorkspaces, rememberLocalWorkspace, type LocalWorkspace } from '../localWorkspaces';
@@ -7,6 +8,8 @@ import { loadNativeRefresh } from '../nativeRefresh';
 import type { DocumentSession } from '../session';
 
 export function LocalWorkspaces({ ownerId, session, onOpened }: { ownerId: string; session: DocumentSession; onOpened(): void }) {
+  const tr = useTranslate();
+  const locale = useLocale();
   const [rows, setRows] = useState<LocalWorkspace[]>([]); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   const alive = useRef(true);
   const storage = useMemo(() => { try { return accountSessionStorage(ownerId, window.localStorage); } catch { return null; } }, [ownerId]);
@@ -32,5 +35,5 @@ export function LocalWorkspaces({ ownerId, session, onOpened }: { ownerId: strin
     finally { if (alive.current) setBusy(false); }
   };
   if (!rows.length && !error) return null;
-  return <section className="pf-local-workspaces" aria-label="Local workspaces"><h2>Saved on this device</h2><p>Recover working copies from earlier browser tabs. Their later local edits may not be in the cloud.</p>{error && <p role="alert">{error}</p>}{rows.map(row => <article key={row.scope}><div><strong>{row.names.slice(0,3).join(', ')}{row.names.length > 3 ? ` and ${row.names.length - 3} more` : ''}</strong><p>{new Date(row.touched).toLocaleString()} · {row.names.length} document{row.names.length === 1 ? '' : 's'}</p></div><button disabled={busy} onClick={() => { void recover(row.scope); }}>{busy ? 'Recovering...' : 'Recover workspace'}</button></article>)}</section>;
+  return <section className="pf-local-workspaces" aria-label={tr('Local workspaces')}><h2>{tr('Saved on this device')}</h2><p>{tr('Recover working copies from earlier browser tabs. Their later local edits may not be in the cloud.')}</p>{error && <p role="alert">{error}</p>}{rows.map(row => <article key={row.scope}><div><strong>{row.names.slice(0,3).join(', ')}{row.names.length > 3 ? ` and ${row.names.length - 3} more` : ''}</strong><p>{new Date(row.touched).toLocaleString(locale)} · {row.names.length} document{row.names.length === 1 ? '' : 's'}</p></div><button disabled={busy} onClick={() => { void recover(row.scope); }}>{busy ? tr('Recovering...') : tr('Recover workspace')}</button></article>)}</section>;
 }

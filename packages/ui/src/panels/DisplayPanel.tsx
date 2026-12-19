@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect } from 'react';
 import type { JSX } from 'react';
 import type { DisplayKey, FaceStyle } from '@pushform/commands';
@@ -27,6 +28,7 @@ const FACE_STYLE_LABELS: readonly (readonly [FaceStyle, string])[] = [
 
 /** Display: edge/face toggles routed through `view.set` into `store.display`. */
 export function DisplayPanel(): JSX.Element {
+  const tr = useTranslate();
   const app = useApp();
   const display = useAppStore((s) => s.display);
   const navigationCube = useAppStore((s) => s.navigationCube);
@@ -36,19 +38,19 @@ export function DisplayPanel(): JSX.Element {
   };
   return (
     <div className="pf-form">
-      <div className="pf-form-section">Display</div>
+      <div className="pf-form-section">{tr('Display')}</div>
       {TOGGLES.map(([key, label]) => (
         <label key={key} className="pf-form-check">
           <input type="checkbox" checked={display[key]} onChange={(e) => set(key, e.target.checked)} />
-          {label}
+          {tr(label)}
         </label>
       ))}
       <label className="pf-form-check">
         <input type="checkbox" checked={navigationCube} onChange={(e) => app.commands.tryExecute('view.navigationCube', { value: e.target.checked })} />
-        Navigation Cube
+        {tr('Navigation Cube')}
       </label>
-      <div className="pf-form-section">Face Style</div>
-      <div role="radiogroup" aria-label="Face style" className="pf-form">
+      <div className="pf-form-section">{tr('Face Style')}</div>
+      <div role="radiogroup" aria-label={tr('Face style')} className="pf-form">
         {FACE_STYLE_LABELS.map(([style, label]) => (
           <label key={style} className="pf-form-check">
             <input
@@ -58,7 +60,7 @@ export function DisplayPanel(): JSX.Element {
               checked={display.faceStyle === style}
               onChange={() => app.commands.tryExecute('view.faceStyle', { style })}
             />
-            {label}
+            {tr(label)}
           </label>
         ))}
       </div>

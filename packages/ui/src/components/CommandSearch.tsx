@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { JSX, KeyboardEvent } from 'react';
 import type { CommandInfo, CommandRegistry, Keymap } from '@pushform/commands';
@@ -39,6 +40,7 @@ export interface SearchItem {
  * runs; Escape clears and leaves. Results show icon, name and shortcut.
  */
 export function CommandSearch({ source, compact = false }: CommandSearchProps): JSX.Element {
+  const tr = useTranslate();
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
@@ -78,10 +80,10 @@ export function CommandSearch({ source, compact = false }: CommandSearchProps): 
     () => {
       if (!query.trim()) return [];
       const { registry, keymap } = source();
-      return searchCommands(registry, keymap, query);
+      return searchCommands(registry, keymap, query, tr);
     },
     // `tick` forces a refresh after registrations; `focused` re-reads the active tab's source.
-    [source, query, tick, focused],
+    [source, query, tick, focused, tr],
   );
   const open = focused && results.length > 0;
   const highlighted = Math.min(active, Math.max(0, results.length - 1));
@@ -126,7 +128,7 @@ export function CommandSearch({ source, compact = false }: CommandSearchProps): 
 
   return (
     <div ref={root} className={`pf-cmd-search${compact ? ' is-compact' : ''}${expanded ? ' is-expanded' : ''}`}>
-      {compact && <ToolButton type="button" className="pf-iconbtn" aria-label="Search commands" title={`Search commands (${shortcutHint()})`}
+      {compact && <ToolButton type="button" className="pf-iconbtn" aria-label={tr('Search commands')} title={`${tr('Search commands')} (${shortcutHint()})`}
         aria-expanded={expanded} onClick={() => { if (expanded) close(); else { setExpanded(true); input.current?.focus(); input.current?.select(); } }}><Icon name="search" size={20}/></ToolButton>}
       <div className="pf-cmd-search-field">
       <Icon name="search" size={16} />
@@ -136,12 +138,12 @@ export function CommandSearch({ source, compact = false }: CommandSearchProps): 
         className="pf-cmd-search-input"
         type="search"
         role="combobox"
-        aria-label="Search tools and commands"
+        aria-label={tr('Search tools and commands')}
         aria-autocomplete="list"
         aria-expanded={open}
         aria-controls={listId}
         aria-activedescendant={open ? optionId(listId, highlighted) : undefined}
-        placeholder={`Search tools and commands (${shortcutHint()})`}
+        placeholder={`${tr('Search tools and commands')} (${shortcutHint()})`}
         autoComplete="off"
         tabIndex={compact && !expanded ? -1 : undefined}
         spellCheck={false}
@@ -159,7 +161,7 @@ export function CommandSearch({ source, compact = false }: CommandSearchProps): 
           id={listId}
           className="pf-cmd-search-list"
           role="listbox"
-          aria-label="Matching commands"
+          aria-label={tr('Matching commands')}
         >
           {results.map((item, i) => (
             <li
@@ -174,7 +176,7 @@ export function CommandSearch({ source, compact = false }: CommandSearchProps): 
               onClick={() => run(item)}
             >
               <Icon name={item.icon} size={16} />
-              <span className="pf-cmd-search-title">{item.title}</span>
+              <span className="pf-cmd-search-title">{tr(item.title)}</span>
               {item.source ? <span className="pf-cmd-search-source">{item.source}</span> : null}
               {item.key ? <kbd aria-hidden="true">{item.key}</kbd> : null}
             </li>
@@ -234,18 +236,19 @@ export function searchCommands(
   registry: CommandRegistry,
   keymap: Keymap | null,
   query: string,
+  translate: (source: string) => string = source => source,
 ): SearchItem[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
   const scored: { item: SearchItem; score: number }[] = [];
   for (const item of searchableCommands(registry, keymap)) {
-    const title = item.title.toLowerCase();
+    const title = translate(item.title).toLowerCase();
     let score = 0;
     if (title.replace(/(?:…|\.{3})$/, '').trim() === q.replace(/(?:…|\.{3})$/, '').trim()) score = 5;
     else if (title.startsWith(q)) score = 4;
     else if (title.split(/[\s/]+/).some((w) => w.startsWith(q))) score = 3;
     else if (title.includes(q)) score = 2;
-    else if (item.id.toLowerCase().includes(q) || item.source?.toLowerCase().includes(q)) score = 1;
+    else if (item.title.toLowerCase().includes(q) || item.id.toLowerCase().includes(q) || item.source?.toLowerCase().includes(q)) score = 1;
     if (score > 0) scored.push({ item, score });
   }
   scored.sort((a, b) => b.score - a.score || a.item.title.localeCompare(b.item.title));

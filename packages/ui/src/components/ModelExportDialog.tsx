@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useRef, useState, type JSX } from 'react';
 import { createPortal } from 'react-dom';
 import type { DocumentState } from '@pushform/model';
@@ -32,6 +33,7 @@ export function ModelExportDialog({ modelName, view, render, onClose, initialFor
   onGeometryExport: (format: ModelExportFormat | 'step' | 'stl', choice: ModelExportChoice, stlFormat: StlFormat) => void | Promise<void>;
   modelName: string; view: { width: number; height: number }; render: ModelImageRenderer; onClose: () => void;
 }): JSX.Element {
+  const tr = useTranslate();
   const [format, setFormat] = useState<Exclude<ModelExportDialogFormat, 'image'>>(initialFormat === 'image' ? remembered.format : initialFormat);
   const image = format === 'png' || format === 'jpeg';
   const [stlUnit, setStlUnit] = useState(stlRemembered.unit);
@@ -115,41 +117,41 @@ export function ModelExportDialog({ modelName, view, render, onClose, initialFor
   };
   return createPortal(<div className="pf-modal-backdrop">
     <div ref={dialog} className="pf-modal pf-stl-export-dialog pf-image-export-dialog" role="dialog" aria-modal="true" aria-labelledby="image-export-title">
-      <h2 id="image-export-title">Export</h2>
-      <label>Format<select value={format} disabled={busy} onChange={event => setFormat(event.target.value as Exclude<ModelExportDialogFormat, 'image'>)}>
+      <h2 id="image-export-title">{tr('Export')}</h2>
+      <label>{tr('Format')}<select value={format} disabled={busy} onChange={event => setFormat(event.target.value as Exclude<ModelExportDialogFormat, 'image'>)}>
         <option value="pf">PushForm Model (.pf)</option><option value="stl">STL (.stl)</option><option value="gltf">glTF (.glb)</option><option value="obj">OBJ (.zip)</option><option value="collada">COLLADA (.dae)</option><option value="skp">SketchUp (.skp)</option><option value="step">STEP (.step)</option><option value="png">PNG</option><option value="jpeg">JPEG</option>
       </select></label>
-      {attributionState?.meta.attributions?.length && format !== 'pf' ? <p>Exports a ZIP containing the file and original license and creator notices.</p> : null}
-      {format === 'pf' ? <p>Exports the entire document as an editable PushForm Model file.</p> : image ? <><label><input type="checkbox" checked={useViewSize} disabled={busy} onChange={event => setUseViewSize(event.target.checked)} />Use view size</label>
+      {attributionState?.meta.attributions?.length && format !== 'pf' ? <p>{tr('Exports a ZIP containing the file and original license and creator notices.')}</p> : null}
+      {format === 'pf' ? <p>{tr('Exports the entire document as an editable PushForm Model file.')}</p> : image ? <><label><input type="checkbox" checked={useViewSize} disabled={busy} onChange={event => setUseViewSize(event.target.checked)} />{tr('Use view size')}</label>
       <div className="pf-image-export-size">
-        <label>Width<input type="number" min={1} step={1} value={useViewSize ? pixelsWide : width} disabled={busy || useViewSize}
+        <label>{tr('Width')}<input type="number" min={1} step={1} value={useViewSize ? pixelsWide : width} disabled={busy || useViewSize}
           onChange={event => changeSide('width', event.target.valueAsNumber)} /></label>
-        <label>Height<input type="number" min={1} step={1} value={useViewSize ? pixelsHigh : height} disabled={busy || useViewSize}
+        <label>{tr('Height')}<input type="number" min={1} step={1} value={useViewSize ? pixelsHigh : height} disabled={busy || useViewSize}
           onChange={event => changeSide('height', event.target.valueAsNumber)} /></label>
-        <span>pixels</span>
+        <span>{tr('pixels')}</span>
       </div>
-      <label><input type="checkbox" checked={antialias} disabled={busy} onChange={event => setAntialias(event.target.checked)} />Anti-alias</label>
+      <label><input type="checkbox" checked={antialias} disabled={busy} onChange={event => setAntialias(event.target.checked)} />{tr('Anti-alias')}</label>
       <label><input type="checkbox" checked={format === 'png' && transparent} disabled={busy || format !== 'png'}
-        onChange={event => setTransparent(event.target.checked)} />Transparent background</label>
+        onChange={event => setTransparent(event.target.checked)} />{tr('Transparent background')}</label>
       <p role="status" className="pf-options-hint">{pixelsWide} × {pixelsHigh} px · {name}</p>
       </> : <>
-        {format === 'stl' || format === 'obj' ? <label>Units<select value={format === 'stl' ? stlUnit : objUnit} onChange={event => {
+        {format === 'stl' || format === 'obj' ? <label>{tr('Units')}<select value={format === 'stl' ? stlUnit : objUnit} onChange={event => {
           const unit = event.target.value as MeshUnit; if (format === 'stl') setStlUnit(unit); else setObjUnit(unit);
-        }}>{MESH_UNITS.map(item => <option key={item.unit} value={item.unit}>{item.label}</option>)}</select></label> : null}
-        {format === 'stl' ? <fieldset><legend>STL encoding</legend>
-          <label><input type="radio" name="stl-format" checked={stlFormat === 'binary'} onChange={() => setStlFormat('binary')} />Binary</label>
+        }}>{MESH_UNITS.map(item => <option key={item.unit} value={item.unit}>{tr(item.label)}</option>)}</select></label> : null}
+        {format === 'stl' ? <fieldset><legend>{tr('STL encoding')}</legend>
+          <label><input type="radio" name="stl-format" checked={stlFormat === 'binary'} onChange={() => setStlFormat('binary')} />{tr('Binary')}</label>
           <label><input type="radio" name="stl-format" checked={stlFormat === 'ascii'} onChange={() => setStlFormat('ascii')} />ASCII</label>
         </fieldset> : null}
-        {format === 'obj' ? <fieldset><legend>Up axis</legend>
-          <label><input type="radio" name="obj-up" checked={up === 'y'} onChange={() => setUp('y')} />Y up</label>
-          <label><input type="radio" name="obj-up" checked={up === 'z'} onChange={() => setUp('z')} />Z up</label>
+        {format === 'obj' ? <fieldset><legend>{tr('Up axis')}</legend>
+          <label><input type="radio" name="obj-up" checked={up === 'y'} onChange={() => setUp('y')} />{tr('Y up')}</label>
+          <label><input type="radio" name="obj-up" checked={up === 'z'} onChange={() => setUp('z')} />{tr('Z up')}</label>
         </fieldset> : null}
-        <label><input type="checkbox" checked={hasSelection && selectionOnly} disabled={!hasSelection} onChange={event => setSelectionOnly(event.target.checked)} />Export selected geometry only</label>
+        <label><input type="checkbox" checked={hasSelection && selectionOnly} disabled={!hasSelection} onChange={event => setSelectionOnly(event.target.checked)} />{tr('Export selected geometry only')}</label>
         <p className="pf-options-hint">{HINTS[format]}</p>
       </>}
       {tooLarge ? <p role="alert">{tooLarge}</p> : error ? <p role="alert">{error}</p> : null}
-      <div className="pf-modal-actions"><button type="button" onClick={onClose}>Cancel</button>
-        <button type="button" disabled={busy || !!tooLarge} onClick={submit}>{busy ? 'Exporting…' : 'Export…'}</button></div>
+      <div className="pf-modal-actions"><button type="button" onClick={onClose}>{tr('Cancel')}</button>
+        <button type="button" disabled={busy || !!tooLarge} onClick={submit}>{busy ? tr('Exporting…') : tr('Export…')}</button></div>
     </div>
   </div>, document.body);
 }

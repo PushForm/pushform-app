@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
 export function UnsavedChangesDialog({ name, busy, error, onChoose }: {
   name: string; busy: boolean; error: string | null; onChoose(choice: 'save' | 'discard' | 'cancel'): void;
 }) {
+  const tr = useTranslate();
   const dialog = useRef<HTMLElement>(null);
   const latest = useRef({ busy, onChoose }); latest.current = { busy, onChoose };
   useEffect(() => {
@@ -34,14 +36,14 @@ export function UnsavedChangesDialog({ name, busy, error, onChoose }: {
     };
   }, []);
   return createPortal(<div className="pf-modal-backdrop"><section className="pf-modal pf-unsaved-dialog" role="dialog"
-    aria-modal="true" aria-label="Unsaved changes" aria-busy={busy} ref={dialog}>
-    <h2>Save changes to {name}?</h2><p>Save your changes before closing this document.</p>
-    {busy && <p role="status">Saving changes…</p>}
+    aria-modal="true" aria-label={tr('Unsaved changes')} aria-busy={busy} ref={dialog}>
+    <h2>Save changes to {name}?</h2><p>{tr('Save your changes before closing this document.')}</p>
+    {busy && <p role="status">{tr('Saving changes…')}</p>}
     {error && <p className="pf-unsaved-error" role="alert">{error}</p>}
     <div className="pf-modal-actions">
-      <button type="button" className="pf-dialog-btn" disabled={busy} onClick={() => onChoose('cancel')}>Cancel</button>
-      <button type="button" className="pf-dialog-btn" disabled={busy} onClick={() => onChoose('discard')}>Discard</button>
-      <button type="button" className="pf-dialog-btn is-primary" disabled={busy} onClick={() => onChoose('save')}>{busy ? 'Saving…' : error ? 'Retry save' : 'Save'}</button>
+      <button type="button" className="pf-dialog-btn" disabled={busy} onClick={() => onChoose('cancel')}>{tr('Cancel')}</button>
+      <button type="button" className="pf-dialog-btn" disabled={busy} onClick={() => onChoose('discard')}>{tr('Discard')}</button>
+      <button type="button" className="pf-dialog-btn is-primary" disabled={busy} onClick={() => onChoose('save')}>{busy ? tr('Saving…') : error ? tr('Retry save') : tr('Save')}</button>
     </div>
   </section></div>, document.body);
 }

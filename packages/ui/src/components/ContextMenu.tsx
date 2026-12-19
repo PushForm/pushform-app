@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 import { contextMenu, modelClipboard } from '@pushform/commands';
@@ -32,6 +33,7 @@ const ROW_H = 24;
  * are disabled. Esc, outside click or scrolling closes it.
  */
 export function ContextMenu({ x, y, refs, onClose }: ContextMenuProps): JSX.Element {
+  const tr = useTranslate();
   const app = useApp();
   const context = useEditContext();
   const ref = useRef<HTMLDivElement>(null);
@@ -84,10 +86,10 @@ export function ContextMenu({ x, y, refs, onClose }: ContextMenuProps): JSX.Elem
       return (
         <div key={i} className={`pf-ctxmenu-item has-children${item.separator ? ' has-separator' : ''}`} role="none">
           <button type="button" className="pf-ctxmenu-btn" role="menuitem" aria-haspopup="menu" disabled={disabled}>
-            <span>{item.label}</span>
+            <span>{tr(item.label)}</span>
             <Icon name="chevron-right" size={14} />
           </button>
-          <div className="pf-ctxmenu pf-ctxmenu-sub" role="menu" aria-label={item.label}>
+          <div className="pf-ctxmenu pf-ctxmenu-sub" role="menu" aria-label={tr(item.label)}>
             {item.children.map(renderItem)}
           </div>
         </div>
@@ -104,7 +106,7 @@ export function ContextMenu({ x, y, refs, onClose }: ContextMenuProps): JSX.Elem
           onClick={() => activate(item)}
           onContextMenu={(e) => e.preventDefault()}
         >
-          <span>{item.checked ? '✓ ' : ''}{item.label}</span>
+          <span>{item.checked ? '✓ ' : ''}{tr(item.label)}</span>
         </button>
       </div>
     );
@@ -115,7 +117,7 @@ export function ContextMenu({ x, y, refs, onClose }: ContextMenuProps): JSX.Elem
       ref={ref}
       className="pf-ctxmenu"
       role="menu"
-      aria-label="Context menu"
+      aria-label={tr('Context menu')}
       style={{ left: pos.left, top: pos.top }}
       onContextMenu={(e) => e.preventDefault()}
     >

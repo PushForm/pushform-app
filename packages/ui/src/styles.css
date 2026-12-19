@@ -3693,3 +3693,15 @@ h4.pf-xui-text { font-size: 12px; }
 .pf-layout-workspace.is-drawing .pf-layout-page-wrap { position: absolute; left: 50%; top: 50%; margin: 0; }
 .pf-layout-workspace.is-drawing .pf-layout-page { width: 100%; height: 100%; opacity: 0; pointer-events: none; }
 .pf-layout-workspace.is-drawing .pf-layout-shape-builder-preview > rect { display: none; }
+
+.pf-language {
+  font-family: inherit; font-size: 13px; font-weight: 500;
+  color: inherit;
+  background: var(--pf-surface);
+  border: 1px solid var(--pf-border);
+  border-radius: 6px;
+  padding: 4px 6px;
+  cursor: pointer;
+  flex: none;
+}
+.pf-signin-brand .pf-language { margin-left: auto; }

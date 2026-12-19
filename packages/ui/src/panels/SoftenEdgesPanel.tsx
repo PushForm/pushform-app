@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { lastOperationOf, softenInfo } from '@pushform/commands';
@@ -21,6 +22,7 @@ interface Values {
  * step through `edit.redoWithParams` (so dragging the slider does not flood the stack).
  */
 export function SoftenEdgesPanel(): JSX.Element {
+  const tr = useTranslate();
   const app = useApp();
   const refs = useSelectionRefs();
   const refsKey = refs.map(entityRefKey).join('|');
@@ -50,7 +52,7 @@ export function SoftenEdgesPanel(): JSX.Element {
   const disabled = refs.length === 0 || !app.commands.has('edges.soften');
   return (
     <div className="pf-form">
-      <div className="pf-form-section">Angle between normals</div>
+      <div className="pf-form-section">{tr('Angle between normals')}</div>
       <div className="pf-form-range">
         <input
           type="range"
@@ -59,7 +61,7 @@ export function SoftenEdgesPanel(): JSX.Element {
           step={1}
           value={values.angleDeg}
           disabled={disabled}
-          aria-label="Angle between normals"
+          aria-label={tr('Angle between normals')}
           onChange={(e) => apply({ ...values, angleDeg: Number(e.target.value) })}
         />
         <input
@@ -70,7 +72,7 @@ export function SoftenEdgesPanel(): JSX.Element {
           step={1}
           value={values.angleDeg}
           disabled={disabled}
-          aria-label="Angle in degrees"
+          aria-label={tr('Angle in degrees')}
           onChange={(e) => {
             const v = Number(e.target.value);
             if (Number.isFinite(v)) apply({ ...values, angleDeg: Math.min(180, Math.max(0, v)) });

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { copyModelSelection } from '@pushform/commands';
@@ -24,6 +25,7 @@ export function SaveVersionDialog({ tab, session, files, saves, onClose, onShare
   tab: DocumentTab; session: DocumentSession; files: CloudFilesApi; saves: CloudAutosave;
   onClose(): void; onShare?: ((snapshot: PublishingSnapshot) => void) | undefined;
 }) {
+  const tr = useTranslate();
   const [number, setNumber] = useState<number | null>(null);
   const [notes, setNotes] = useState(''); const [share, setShare] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
@@ -49,20 +51,20 @@ export function SaveVersionDialog({ tab, session, files, saves, onClose, onShare
       if (!alive.current) return;
       const selectedBytes = selectionBytes ? await selectionBytes : null;
       onClose(); if (snapshot) onShare?.({ ...snapshot, ...(view ? { view } : {}), ...(selectedBytes ? { selection: { bytes: selectedBytes, name: snapshot.file.name.replace(/\.pf$/i, '') + ' selection.pf', key: 'selection' } } : {}) });
-    } catch (cause) { if (alive.current) { setError(cause instanceof Error ? cause.message : 'Cloud save failed. Local changes are retained.'); setBusy(false); } }
+    } catch (cause) { if (alive.current) { setError(cause instanceof Error ? cause.message : tr('Cloud save failed. Local changes are retained.')); setBusy(false); } }
   };
-  return createPortal(<div className="pf-modal-backdrop"><section className="pf-modal pf-save-version" role="dialog" aria-modal="true" aria-label="Save version" ref={dialog} onKeyDown={event => {
+  return createPortal(<div className="pf-modal-backdrop"><section className="pf-modal pf-save-version" role="dialog" aria-modal="true" aria-label={tr('Save version')} ref={dialog} onKeyDown={event => {
     if (event.key === 'Escape' && !busy) onClose();
     if (event.key === 'Tab') {
       const controls = [...dialog.current!.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled)')];
       const index = controls.indexOf(document.activeElement as HTMLElement);
       if (controls.length && (index < 0 || event.shiftKey && index === 0 || !event.shiftKey && index === controls.length - 1)) { event.preventDefault(); controls[event.shiftKey ? controls.length - 1 : 0]?.focus(); }
     }
-  }}><h2>Save {tab.name}</h2><p>{changed ? 'Next cloud revision' : 'Current cloud revision'}: <strong>{number ?? 'Loading…'}</strong></p>
-    {!changed && <p>No changes since the last save. This version will be reused.</p>}
-    <label>Change notes (optional)<textarea value={notes} maxLength={4000} disabled={busy || !changed} onChange={event => setNotes(event.target.value)} /></label>
-    {tab.type === 'model' && onShare && <label><input type="checkbox" checked={share} disabled={busy} onChange={event => setShare(event.target.checked)} /> Share with the community<p>After saving, add public details and choose a license, then publish to Commons.</p></label>}
-    <p>This cloud version is private. Only choosing Publish makes a model public.</p>
-    {error && <p role="alert">{error}</p>}<div className="pf-modal-actions"><button disabled={busy} onClick={onClose}>Cancel</button><button disabled={busy || number === null} onClick={() => { void save(); }}>{busy ? 'Saving…' : share ? 'Save & continue to publishing' : changed ? 'Save version' : 'Done'}</button></div>
+  }}><h2>{tr('Save')} {tab.name}</h2><p>{changed ? tr('Next cloud revision') : tr('Current cloud revision')}: <strong>{number ?? tr('Loading…')}</strong></p>
+    {!changed && <p>{tr('No changes since the last save. This version will be reused.')}</p>}
+    <label>{tr('Change notes (optional)')}<textarea value={notes} maxLength={4000} disabled={busy || !changed} onChange={event => setNotes(event.target.value)} /></label>
+    {tab.type === 'model' && onShare && <label><input type="checkbox" checked={share} disabled={busy} onChange={event => setShare(event.target.checked)} /> {tr('Share with the community')}<p>{tr('After saving, add public details and choose a license, then publish to Commons.')}</p></label>}
+    <p>{tr('This cloud version is private. Only choosing Publish makes a model public.')}</p>
+    {error && <p role="alert">{error}</p>}<div className="pf-modal-actions"><button disabled={busy} onClick={onClose}>{tr('Cancel')}</button><button disabled={busy || number === null} onClick={() => { void save(); }}>{busy ? tr('Saving…') : share ? tr('Save & continue to publishing') : changed ? tr('Save version') : tr('Done')}</button></div>
   </section></div>, document.body);
 }

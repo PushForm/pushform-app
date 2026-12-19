@@ -249,6 +249,8 @@ export function searchCommands(
     else if (title.split(/[\s/]+/).some((w) => w.startsWith(q))) score = 3;
     else if (title.includes(q)) score = 2;
     else if (item.title.toLowerCase().includes(q) || item.id.toLowerCase().includes(q) || item.source?.toLowerCase().includes(q)) score = 1;
+    else if (item.id === 'camera.projection.parallel' &&
+      ('orthographic'.includes(q) || translate('Orthographic').toLowerCase().includes(q))) score = 1;
     if (score > 0) scored.push({ item, score });
   }
   scored.sort((a, b) => b.score - a.score || a.item.title.localeCompare(b.item.title));

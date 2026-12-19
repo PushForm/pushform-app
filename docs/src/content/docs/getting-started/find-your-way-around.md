@@ -11,6 +11,15 @@ Press **Ctrl+K** (or **Cmd+K** on macOS) to jump to command search. Type part of
 
 Search shows commands for the editor you're in, so a Layout drawing doesn't offer Modeling's Push/Pull.
 
+## Switch between perspective and parallel projection
+
+In Modeling, open the dropdown beneath the navigation cube in the upper right of the 3D view. It shows the current projection.
+
+- Choose **Parallel Projection** (also called orthographic) to keep parallel edges parallel. Click **Front** or **Top** on the cube for a straight-on view.
+- Choose **Perspective** to make distant objects appear smaller.
+
+If the cube is hidden, press **Ctrl+K** (**Cmd+K** on macOS), search for **Parallel Projection**, **Orthographic** or **Perspective**, and press **Enter**.
+
 ## Side panels
 
 The menu bar on the left opens these panels:

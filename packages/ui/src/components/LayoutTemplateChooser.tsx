@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useId, useMemo, useRef, useState, type JSX, type KeyboardEvent, type ReactNode } from 'react';
 import { createLayoutTemplateState, DEFAULT_LAYOUT_TEMPLATE_ID, entitiesForLayer, LAYOUT_TEMPLATES, resolveLayoutText,
   type LayoutTemplate, type LayoutTemplateCategory } from '@pushform/layout';
@@ -42,6 +43,7 @@ function TemplatePreview({ template }: { template: LayoutTemplate }): JSX.Elemen
 export function LayoutTemplateChooser({ onCreate, onCancel, savedTemplates, busy = false }: {
   onCreate: (templateId: string) => void; onCancel: () => void; savedTemplates?: ReactNode; busy?: boolean;
 }): JSX.Element {
+  const tr = useTranslate();
   const [category, setCategory] = useState<TemplateCategory>('Paper');
   const [selections, setSelections] = useState<Record<LayoutTemplateCategory, string>>({
     Paper: DEFAULT_LAYOUT_TEMPLATE_ID, Storyboard: 'storyboard-2x2', Titleblock: 'titleblock-a4',
@@ -71,20 +73,20 @@ export function LayoutTemplateChooser({ onCreate, onCancel, savedTemplates, busy
   return <div className="pf-template-backdrop" onMouseDown={event => { if (!busy && event.target === event.currentTarget) onCancel(); }}>
     <div className="pf-template-dialog" ref={dialog} role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onKeyDown}>
       <div className="pf-template-heading">
-        <div><h2 id={titleId}>Choose a Template</h2><p>Start your Layout document with the right paper and page setup.</p></div>
-        <button type="button" className="pf-iconbtn" aria-label="Close template chooser" disabled={busy} onClick={onCancel}>×</button>
+        <div><h2 id={titleId}>{tr('Choose a Template')}</h2><p>{tr('Start your Layout document with the right paper and page setup.')}</p></div>
+        <button type="button" className="pf-iconbtn" aria-label={tr('Close template chooser')} disabled={busy} onClick={onCancel}>×</button>
       </div>
-      <div className="pf-template-tabs" role="tablist" aria-label="Template categories">
+      <div className="pf-template-tabs" role="tablist" aria-label={tr('Template categories')}>
         {categories.map((item, index) => <button type="button" key={item} disabled={busy} data-guidance-id={`template-category:${item}`} role="tab" aria-selected={category === item}
           aria-controls={panelId} id={`${panelId}-${item.replaceAll(' ', '-')}`} tabIndex={category === item ? 0 : -1} onClick={() => setCategory(item)}
           onKeyDown={event => {
             if (busy || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
             event.preventDefault(); const next = (index + (event.key === 'ArrowRight' ? 1 : -1) + categories.length) % categories.length;
             setCategory(categories[next]!); dialog.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
-          }}>{item}</button>)}
+          }}>{tr(item)}</button>)}
       </div>
       <div className={`pf-template-content${category === 'My Templates' ? ' pf-template-saved-content' : ''}`} role="tabpanel" id={panelId} aria-labelledby={`${panelId}-${category.replaceAll(' ', '-')}`}>
-        {category === 'My Templates' ? savedTemplates : <div role="radiogroup" aria-label="Layout templates">
+        {category === 'My Templates' ? savedTemplates : <div role="radiogroup" aria-label={tr('Layout templates')}>
           {sections.map(section => <section className="pf-template-section" key={section}>
             <h3>{section}</h3>
             <div className="pf-template-grid">
@@ -109,8 +111,8 @@ export function LayoutTemplateChooser({ onCreate, onCancel, savedTemplates, busy
       {category !== 'My Templates' ? <div className="pf-template-footer">
         <div><strong>{selected.name}</strong><span>{selected.size[0]} × {selected.size[1]} mm{selected.gridMm ? ` · ${Number(selected.gridMm.toFixed(3))} mm grid` : ''}</span></div>
         <div className="pf-template-actions">
-          <button type="button" className="pf-dialog-btn" onClick={onCancel}>Cancel</button>
-          <button type="button" className="pf-dialog-btn is-primary" onClick={() => onCreate(selected.id)}>Create Layout</button>
+          <button type="button" className="pf-dialog-btn" onClick={onCancel}>{tr('Cancel')}</button>
+          <button type="button" className="pf-dialog-btn is-primary" onClick={() => onCreate(selected.id)}>{tr('Create Layout')}</button>
         </div>
       </div> : null}
     </div>

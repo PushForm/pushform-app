@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect } from 'react';
 import type { JSX } from 'react';
 import { fogOf } from '@pushform/commands';
@@ -33,6 +34,7 @@ export function fogDistancesFor(eye: readonly number[], bounds: { min: readonly 
 
 /** Fog panel: Display Fog, near/far distance handles, background or custom color. */
 export function FogPanel(): JSX.Element {
+  const tr = useTranslate();
   const app = useApp();
   const state = useDocumentState();
   useEffect(() => installUiServices(app.commands), [app]);
@@ -51,32 +53,32 @@ export function FogPanel(): JSX.Element {
         <input type="checkbox" checked={fog.enabled} onChange={(e) => set(enableFog(e.target.checked))} />
         Display Fog
       </label>
-      <div className="pf-form-section">Distance</div>
+      <div className="pf-form-section">{tr('Distance')}</div>
       <div className="pf-form-row">
-        <span className="pf-form-label">Near</span>
+        <span className="pf-form-label">{tr('Near')}</span>
         <div className="pf-form-range">
           <input type="range" aria-label="Fog near" min={0} max={max} step={1} value={fog.near} onChange={(e) => set({ near: Number(e.target.value) })} />
           <span>{fog.near} m</span>
         </div>
       </div>
       <div className="pf-form-row">
-        <span className="pf-form-label">Far</span>
+        <span className="pf-form-label">{tr('Far')}</span>
         <div className="pf-form-range">
           <input type="range" aria-label="Fog far" min={0} max={max} step={1} value={fog.far} onChange={(e) => set({ far: Number(e.target.value) })} />
           <span>{fog.far} m</span>
         </div>
       </div>
-      <div className="pf-form-section">Color</div>
+      <div className="pf-form-section">{tr('Color')}</div>
       <label className="pf-form-check">
         <input type="checkbox" checked={fog.useBackground} onChange={(e) => set({ useBackground: e.target.checked })} />
         Use background color
       </label>
       <div className="pf-form-row">
-        <span className="pf-form-label">Fog color</span>
+        <span className="pf-form-label">{tr('Fog color')}</span>
         <input
           type="color"
           className="pf-tag-color"
-          aria-label="Fog color"
+          aria-label={tr('Fog color')}
           disabled={fog.useBackground}
           value={rgbToCss(fog.color)}
           onChange={(e) => set({ color: cssToRgb(e.target.value) })}

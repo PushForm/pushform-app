@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useLayoutEffect, useReducer, useRef } from 'react';
 import type { JSX, KeyboardEvent, RefObject } from 'react';
 import { parseVcb } from '@pushform/commands';
@@ -68,6 +69,7 @@ export function beginEntry(text: string): void {
  * fields to the active tool and Escape cancels.
  */
 export function EntryFields({ pointer, inline = false }: { pointer?: RefObject<readonly [number, number]>; inline?: boolean }): JSX.Element | null {
+  const tr = useTranslate();
   const app = useApp();
   const fields = useAppStore((s) => s.entryFields);
   const label = useAppStore((s) => s.vcbLabel);
@@ -158,8 +160,8 @@ export function EntryFields({ pointer, inline = false }: { pointer?: RefObject<r
             type="text"
             autoComplete="off"
             spellCheck={false}
-            aria-label={f.label}
-            title={f.label}
+            aria-label={tr(f.label)}
+            title={tr(f.label)}
             value={editing ? draft : f.value}
             onChange={(e) => useAppStore.getState().setEntryDraft(f.id, e.target.value)}
             onKeyDown={(e) => onKeyDown(e, f)}
@@ -178,7 +180,7 @@ export function EntryFields({ pointer, inline = false }: { pointer?: RefObject<r
             }}
           />
         );
-        return inline ? <label key={f.id} className="pf-tob-item"><span className="pf-tob-label">{f.label}</span>{input}</label> : input;
+        return inline ? <label key={f.id} className="pf-tob-item"><span className="pf-tob-label">{tr(f.label)}</span>{input}</label> : input;
       })}
     </>
   );

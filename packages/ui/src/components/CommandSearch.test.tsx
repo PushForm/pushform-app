@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { translator } from '../language';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { z } from 'zod';
@@ -212,4 +213,12 @@ describe('commandSearchSourceFor', () => {
     ]);
     session.dispose();
   });
+});
+
+it('finds a tool by its translated or English title without changing command IDs', () => {
+  const { commands, keymap } = boot();
+  const spanish = translator('es');
+  for (const query of ['Rectángulo', 'Rectangle']) {
+    expect(searchCommands(commands, keymap, query, spanish)[0]?.id).toBe('tool.rectangle');
+  }
 });

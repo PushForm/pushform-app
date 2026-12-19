@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useRef, type JSX } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -8,6 +9,7 @@ export function LayoutImportDialog({ fileName, warnings, exported = false, forma
   /** The format named in the title, such as LayOut or STL. */
   format?: string; onClose: () => void;
 }): JSX.Element {
+  const tr = useTranslate();
   const button = useRef<HTMLButtonElement>(null), close = useRef(onClose);
   const content = useRef<HTMLDivElement>(null);
   close.current = onClose;
@@ -35,7 +37,7 @@ export function LayoutImportDialog({ fileName, warnings, exported = false, forma
   return createPortal(<div className="pf-modal-backdrop">
     <div className="pf-modal pf-layout-import-dialog" role="dialog" aria-modal="true" aria-labelledby="layout-import-title" aria-describedby="layout-import-description">
       <h2 id="layout-import-title">{format} {exported ? 'export' : 'import'} notes</h2>
-      <div ref={content} className="pf-import-dialog-content" role="region" aria-label={`${exported ? 'Export' : 'Import'} compatibility messages`} tabIndex={0}>
+      <div ref={content} className="pf-import-dialog-content" role="region" aria-label={`${exported ? 'Export' : tr('Import')} compatibility messages`} tabIndex={0}>
       <p id="layout-import-description"><strong>{fileName}</strong> was {exported ? 'exported' : 'imported'}. Some content could not be represented exactly:</p>
       <ul>{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
       </div>

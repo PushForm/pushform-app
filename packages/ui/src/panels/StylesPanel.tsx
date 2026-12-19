@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { STYLE_PRESETS, presetStyle } from '@pushform/commands';
@@ -85,6 +86,7 @@ function Check({ label, checked, onChange, disabled, note }: { label: string; ch
  * Every edit goes through `style.update` on the active style, which drives the viewport.
  */
 export function StylesPanel({ environment = false }: { environment?: boolean } = {}): JSX.Element {
+  const tr = useTranslate();
   const app = useApp();
   const state = useDocumentState();
   useEffect(() => installUiServices(app.commands), [app]);
@@ -101,39 +103,39 @@ export function StylesPanel({ environment = false }: { environment?: boolean } =
     <div className="pf-form pf-styles">
       <div className="pf-tabs" role="tablist">
         <button type="button" role="tab" className={`pf-tab${tab === 'select' ? ' is-active' : ''}`} aria-selected={tab === 'select'} onClick={() => setTab('select')}>
-          Select
+          {tr('Select')}
         </button>
         <button type="button" role="tab" className={`pf-tab${tab === 'edit' ? ' is-active' : ''}`} aria-selected={tab === 'edit'} onClick={() => setTab('edit')}>
-          Edit
+          {tr('Edit')}
         </button>
       </div>
       <div className="pf-form-row">
-        <span className="pf-form-label">Style</span>
-        <input className="pf-form-input" aria-label="Style name" value={style.name} onChange={(e) => patch({ name: e.target.value })} />
+        <span className="pf-form-label">{tr('Style')}</span>
+        <input className="pf-form-input" aria-label={tr('Style name')} value={style.name} onChange={(e) => patch({ name: e.target.value })} />
       </div>
       {tab === 'select' ? (
         <>
-          <div className="pf-form-section">In Model</div>
-          <div className="pf-style-grid" role="listbox" aria-label="Styles in model">
+          <div className="pf-form-section">{tr('In Model')}</div>
+          <div className="pf-style-grid" role="listbox" aria-label={tr('Styles in model')}>
             {inModel.map((s) => (
               <StyleChip key={s.id} style={s} label={s.name} active={s.id === state.activeStyleId} onClick={() => run('style.setActive', { id: s.id })} />
             ))}
           </div>
-          <div className="pf-form-section">Presets</div>
-          <div className="pf-style-grid" role="listbox" aria-label="Style presets">
+          <div className="pf-form-section">{tr('Presets')}</div>
+          <div className="pf-style-grid" role="listbox" aria-label={tr('Style presets')}>
             {presets.map((p) => (
               <StyleChip key={p.name} style={p.style} label={p.name} active={false} onClick={() => run('style.usePreset', { name: p.name })} />
             ))}
           </div>
           <div className="pf-form-actions">
             <button type="button" className="pf-btn" onClick={() => run('style.create', {})}>
-              Create
+              {tr('Create')}
             </button>
             <button type="button" className="pf-btn" disabled={inModel.length <= 1} onClick={() => run('style.delete', { id: style.id })}>
-              Delete
+              {tr('Delete')}
             </button>
             <button type="button" className="pf-btn" onClick={() => run('style.resetToDefault', {})}>
-              Reset
+              {tr('Reset')}
             </button>
           </div>
         </>
@@ -156,29 +158,29 @@ export function StylesPanel({ environment = false }: { environment?: boolean } =
           </div>
           {pane === 'edge' ? (
             <>
-              <Check label="Edges" checked={style.edges.edges} onChange={(v) => patch({ edges: { edges: v } })} />
+              <Check label={tr('Edges')} checked={style.edges.edges} onChange={(v) => patch({ edges: { edges: v } })} />
               <Check label="Back Edges" checked={style.edges.backEdges} onChange={(v) => patch({ edges: { backEdges: v } })} />
-              <Check label="Profiles" checked={style.edges.profiles} onChange={(v) => patch({ edges: { profiles: v } })} />
+              <Check label={tr('Profiles')} checked={style.edges.profiles} onChange={(v) => patch({ edges: { profiles: v } })} />
               <NumberRow label="Profiles px" value={style.edges.profileWidth} min={1} max={10} disabled={!style.edges.profiles} onChange={(v) => patch({ edges: { profileWidth: v } })} />
               <Check label="Depth cue" checked={style.edges.depthCue} onChange={(v) => patch({ edges: { depthCue: v } })} />
               <NumberRow label="Depth cue px" value={style.edges.depthCueLevels} min={1} max={10} disabled={!style.edges.depthCue} onChange={(v) => patch({ edges: { depthCueLevels: v } })} />
               <Check label="Extension" checked={style.edges.extension} onChange={(v) => patch({ edges: { extension: v } })} />
               <NumberRow label="Extension px" value={style.edges.extensionLength} min={1} max={20} disabled={!style.edges.extension} onChange={(v) => patch({ edges: { extensionLength: v } })} />
-              <Check label="Endpoints" checked={style.edges.endpoints} disabled note={NOT_DRAWN} onChange={(v) => patch({ edges: { endpoints: v } })} />
+              <Check label={tr('Endpoints')} checked={style.edges.endpoints} disabled note={NOT_DRAWN} onChange={(v) => patch({ edges: { endpoints: v } })} />
               <NumberRow label="Endpoints px" value={style.edges.endpointLength} min={1} max={20} disabled onChange={(v) => patch({ edges: { endpointLength: v } })} />
               <Check label="Jitter" checked={style.edges.jitter} disabled note={NOT_DRAWN} onChange={(v) => patch({ edges: { jitter: v } })} />
               <p className="pf-options-hint">Endpoints and Jitter are not drawn yet.</p>
               <div className="pf-form-row">
-                <span className="pf-form-label">Color</span>
+                <span className="pf-form-label">{tr('Color')}</span>
                 <select
                   className="pf-form-select"
                   aria-label="Edge color mode"
                   value={style.edges.colorMode}
                   onChange={(e) => patch({ edges: { colorMode: e.target.value as Style['edges']['colorMode'] } })}
                 >
-                  <option value="allSame">All same</option>
-                  <option value="byMaterial" disabled title="Edges have no material of their own">By material</option>
-                  <option value="byAxis">By axis</option>
+                  <option value="allSame">{tr('All same')}</option>
+                  <option value="byMaterial" disabled title="Edges have no material of their own">{tr('By material')}</option>
+                  <option value="byAxis">{tr('By axis')}</option>
                 </select>
               </div>
               <ColorRow label="Edge color" value={style.edges.color} onChange={(rgb) => patch({ edges: { color: rgb } })} />
@@ -189,8 +191,8 @@ export function StylesPanel({ environment = false }: { environment?: boolean } =
             <>
               <ColorRow label="Front color" value={style.faces.frontColor} onChange={(rgb) => patch({ faces: { frontColor: rgb } })} />
               <ColorRow label="Back color" value={style.faces.backColor} onChange={(rgb) => patch({ faces: { backColor: rgb } })} />
-              <div className="pf-form-section">Style</div>
-              <div className="pf-style-modes" role="radiogroup" aria-label="Face style">
+              <div className="pf-form-section">{tr('Style')}</div>
+              <div className="pf-style-modes" role="radiogroup" aria-label={tr('Face style')}>
                 {FACE_MODES.map(([mode, label]) => (
                   <button
                     key={mode}
@@ -206,33 +208,33 @@ export function StylesPanel({ environment = false }: { environment?: boolean } =
               </div>
               <NumberRow label="X-ray opacity" value={style.faces.xrayOpacity} min={0.05} max={1} step={0.05} onChange={(v) => patch({ faces: { xrayOpacity: v } })} />
               <div className="pf-form-row">
-                <span className="pf-form-label">Transparency</span>
+                <span className="pf-form-label">{tr('Transparency')}</span>
                 <select
                   className="pf-form-select"
-                  aria-label="Transparency quality"
+                  aria-label={tr('Transparency quality')}
                   value={style.faces.transparencyQuality ?? 'medium'}
                   onChange={(e) => patch({ faces: { transparencyQuality: e.target.value as 'faster' | 'medium' | 'nicer' } })}
                 >
-                  <option value="faster">Faster</option>
-                  <option value="medium">Medium</option>
-                  <option value="nicer">Nicer</option>
+                  <option value="faster">{tr('Faster')}</option>
+                  <option value="medium">{tr('Medium')}</option>
+                  <option value="nicer">{tr('Nicer')}</option>
                 </select>
               </div>
             </>
           ) : null}
           {pane === 'background' ? (
             <>
-              <ColorRow label="Background" value={style.background.color} onChange={(rgb) => patch({ background: { color: rgb } })} />
-              <Check label="Sky" checked={style.background.sky} onChange={(v) => patch({ background: { sky: v } })} />
+              <ColorRow label={tr('Background')} value={style.background.color} onChange={(rgb) => patch({ background: { color: rgb } })} />
+              <Check label={tr('Sky')} checked={style.background.sky} onChange={(v) => patch({ background: { sky: v } })} />
               <ColorRow label="Sky color" value={style.background.skyColor} onChange={(rgb) => patch({ background: { skyColor: rgb } })} />
-              <Check label="Ground" checked={style.background.ground} onChange={(v) => patch({ background: { ground: v } })} />
+              <Check label={tr('Ground')} checked={style.background.ground} onChange={(v) => patch({ background: { ground: v } })} />
               <ColorRow label="Ground color" value={style.background.groundColor} onChange={(rgb) => patch({ background: { groundColor: rgb } })} />
               <div className="pf-form-row">
-                <span className="pf-form-label">Transparency</span>
+                <span className="pf-form-label">{tr('Transparency')}</span>
                 <div className="pf-form-range">
                   <input
                     type="range"
-                    aria-label="Ground transparency"
+                    aria-label={tr('Ground transparency')}
                     min={0}
                     max={1}
                     step={0.05}
@@ -247,21 +249,21 @@ export function StylesPanel({ environment = false }: { environment?: boolean } =
           ) : null}
           {pane === 'modeling' ? (
             <>
-              <ColorRow label="Selected" value={style.modeling.selected} onChange={(rgb) => patch({ modeling: { selected: rgb } })} />
-              <ColorRow label="Locked" value={style.modeling.locked} disabled note={NOT_DRAWN} onChange={(rgb) => patch({ modeling: { locked: rgb } })} />
-              <ColorRow label="Guides" value={style.modeling.guides} onChange={(rgb) => patch({ modeling: { guides: rgb } })} />
+              <ColorRow label={tr('Selected')} value={style.modeling.selected} onChange={(rgb) => patch({ modeling: { selected: rgb } })} />
+              <ColorRow label={tr('Locked')} value={style.modeling.locked} disabled note={NOT_DRAWN} onChange={(rgb) => patch({ modeling: { locked: rgb } })} />
+              <ColorRow label={tr('Guides')} value={style.modeling.guides} onChange={(rgb) => patch({ modeling: { guides: rgb } })} />
               <ColorRow label="Inactive section" value={style.modeling.inactiveSection} onChange={(rgb) => patch({ modeling: { inactiveSection: rgb } })} />
               <ColorRow label="Active section" value={style.modeling.activeSection} onChange={(rgb) => patch({ modeling: { activeSection: rgb } })} />
               <ColorRow label="Section fill" value={style.modeling.sectionFill} onChange={(rgb) => patch({ modeling: { sectionFill: rgb } })} />
               <ColorRow label="Section line" value={style.modeling.sectionLine} onChange={(rgb) => patch({ modeling: { sectionLine: rgb } })} />
               <NumberRow label="Section line px" value={style.modeling.sectionLineWidth} min={1} max={10} onChange={(v) => patch({ modeling: { sectionLineWidth: v } })} />
-              <Check label="Hidden Geometry" checked={style.modeling.hiddenGeometry} onChange={(v) => patch({ modeling: { hiddenGeometry: v } })} />
+              <Check label={tr('Hidden Geometry')} checked={style.modeling.hiddenGeometry} onChange={(v) => patch({ modeling: { hiddenGeometry: v } })} />
               <Check label="Color by Tag" checked={style.modeling.colorByTag === true} onChange={(v) => patch({ modeling: { colorByTag: v } })} />
-              <Check label="Guides" checked={style.modeling.guidesVisible} onChange={(v) => patch({ modeling: { guidesVisible: v } })} />
-              <Check label="Section Planes" checked={style.modeling.sectionPlanesVisible} onChange={(v) => patch({ modeling: { sectionPlanesVisible: v } })} />
-              <Check label="Section Cuts" checked={style.modeling.sectionCutsVisible} onChange={(v) => patch({ modeling: { sectionCutsVisible: v } })} />
-              <Check label="Section Fill" checked={style.modeling.sectionFillEnabled} onChange={(v) => patch({ modeling: { sectionFillEnabled: v } })} />
-              <Check label="Model Axes" checked={style.modeling.modelAxesVisible} onChange={(v) => patch({ modeling: { modelAxesVisible: v } })} />
+              <Check label={tr('Guides')} checked={style.modeling.guidesVisible} onChange={(v) => patch({ modeling: { guidesVisible: v } })} />
+              <Check label={tr('Section Planes')} checked={style.modeling.sectionPlanesVisible} onChange={(v) => patch({ modeling: { sectionPlanesVisible: v } })} />
+              <Check label={tr('Section Cuts')} checked={style.modeling.sectionCutsVisible} onChange={(v) => patch({ modeling: { sectionCutsVisible: v } })} />
+              <Check label={tr('Section Fill')} checked={style.modeling.sectionFillEnabled} onChange={(v) => patch({ modeling: { sectionFillEnabled: v } })} />
+              <Check label={tr('Model Axes')} checked={style.modeling.modelAxesVisible} onChange={(v) => patch({ modeling: { modelAxesVisible: v } })} />
             </>
           ) : null}
         </>

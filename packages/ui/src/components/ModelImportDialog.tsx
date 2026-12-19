@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useRef, type JSX } from 'react';
 import { createPortal } from 'react-dom';
 import { modelImportFormat, type ImportProgress, type ModelImportReport } from '@pushform/io';
@@ -27,16 +28,18 @@ export function ModelImportDialog(props: ModelImportDialogProps & { previewing?:
 
 /** Non-modal import progress over the viewport's lower right corner, with Cancel. */
 function ModelImportPanel({ fileName, progress, onClose }: ModelImportDialogProps): JSX.Element {
+  const tr = useTranslate();
   const format = modelImportFormat(fileName).name;
   return createPortal(<section className="pf-import-panel" aria-label={`Importing ${format} model`}>
     <h2>Importing {format} model</h2>
     <p className="pf-import-panel-file"><strong>{fileName}</strong></p>
     <ProgressStatus fileName={fileName} progress={progress} />
-    <div className="pf-modal-actions"><button type="button" onClick={onClose}>Cancel</button></div>
+    <div className="pf-modal-actions"><button type="button" onClick={onClose}>{tr('Cancel')}</button></div>
   </section>, document.body);
 }
 
 function ModelImportModal({ fileName, progress, report, onClose }: ModelImportDialogProps): JSX.Element {
+  const tr = useTranslate();
   const button = useRef<HTMLButtonElement>(null), close = useRef(onClose);
   const content = useRef<HTMLDivElement>(null), format = report?.format ?? modelImportFormat(fileName).name;
   close.current = onClose;
@@ -74,7 +77,7 @@ function ModelImportModal({ fileName, progress, report, onClose }: ModelImportDi
         {report.warnings.length ? <><h3>Import notes</h3><ul>{report.warnings.map(w => <li key={w}>{w}</li>)}</ul></> : null}
       </> : <ProgressStatus fileName={fileName} progress={progress} />}
       </div>
-      <div className="pf-modal-actions"><button ref={button} type="button" onClick={onClose}>{report ? 'Continue' : 'Cancel'}</button></div>
+      <div className="pf-modal-actions"><button ref={button} type="button" onClick={onClose}>{report ? 'Continue' : tr('Cancel')}</button></div>
     </div>
   </div>, document.body);
 }

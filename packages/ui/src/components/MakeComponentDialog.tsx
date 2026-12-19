@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useState } from 'react';
 import type { FormEvent, JSX } from 'react';
 import { componentAxesPick, type PickedAxes } from '@pushform/commands';
@@ -54,6 +55,7 @@ export function defaultComponentName(state: DocumentState): string {
  * axes tool picks the axes.
  */
 export function MakeComponentDialog({ onClose }: { onClose: () => void }): JSX.Element | null {
+  const tr = useTranslate();
   const app = useApp();
   const state = app.document.doc.state;
   const [name, setName] = useState(() => defaultComponentName(state));
@@ -147,10 +149,10 @@ export function MakeComponentDialog({ onClose }: { onClose: () => void }): JSX.E
         ) : null}
         <div className="pf-dialog-actions">
           <button type="button" className="pf-dialog-btn" onClick={onClose}>
-            Cancel
+            {tr('Cancel')}
           </button>
           <button type="submit" className="pf-dialog-btn is-primary">
-            Create
+            {tr('Create')}
           </button>
         </div>
       </form>
@@ -160,6 +162,7 @@ export function MakeComponentDialog({ onClose }: { onClose: () => void }): JSX.E
 
 /** Rename a group/component instance (context menu "Rename…"): `instance.rename { ref, name }`. */
 export function RenameInstanceDialog({ target, onClose }: { target: EntityRef; onClose: () => void }): JSX.Element {
+  const tr = useTranslate();
   const app = useApp();
   const state = app.document.doc.state;
   const [name, setName] = useState(() => {
@@ -178,7 +181,7 @@ export function RenameInstanceDialog({ target, onClose }: { target: EntityRef; o
     else setError(noticeFromError(res.error));
   };
   return (
-    <Dialog title="Rename" onClose={onClose}>
+    <Dialog title={tr('Rename')} onClose={onClose}>
       <form className="pf-dialog-form" onSubmit={submit}>
         <Field label="Name" htmlFor="pf-rn-name">
           <input id="pf-rn-name" className="pf-dialog-input" value={name} onChange={(e) => setName(e.target.value)} />
@@ -190,7 +193,7 @@ export function RenameInstanceDialog({ target, onClose }: { target: EntityRef; o
         ) : null}
         <div className="pf-dialog-actions">
           <button type="button" className="pf-dialog-btn" onClick={onClose}>
-            Cancel
+            {tr('Cancel')}
           </button>
           <button type="submit" className="pf-dialog-btn is-primary">
             OK

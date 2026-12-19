@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type JSX } from 'react';
 import { stallNote, useStallSeconds } from './useStallSeconds';
 import { createPortal } from 'react-dom';
@@ -42,6 +43,7 @@ export function ImportDialog({ api, ownerId, buildInfo, projects: initialProject
   /** Called after Continue finishes with at least one upload, so the library can refresh. */
   onImported: (projectId: string, folderId: string | null) => void;
 }): JSX.Element {
+  const tr = useTranslate();
   const remembered = readImportDestination(ownerId);
   const [projects, setProjects] = useState<CloudProject[]>([...initialProjects]);
   const [projectId, setProjectId] = useState(currentProject ?? (remembered && initialProjects.some(p => p.id === remembered.projectId) ? remembered.projectId : ''));
@@ -151,44 +153,44 @@ export function ImportDialog({ api, ownerId, buildInfo, projects: initialProject
   const destination = project ? `${project.name}${effectiveFolder ? ` / ${tree.find(item => item.folder.id === effectiveFolder)?.path ?? ''}` : ''}` : '';
   return createPortal(<div className="pf-modal-backdrop">
     <div ref={dialog} className="pf-modal pf-import-dialog" role="dialog" aria-modal="true" aria-labelledby="pf-import-title" aria-busy={busy}>
-      <div className="pf-account-heading"><div><h2 id="pf-import-title">Import files</h2><p className="pf-cloud-privacy">SketchUp and COLLADA models and LayOut drawings are converted and saved to your library.</p></div>
-        <button type="button" className="pf-iconbtn" aria-label="Close import" onClick={cancel}><Icon name="close" /></button></div>
+      <div className="pf-account-heading"><div><h2 id="pf-import-title">{tr('Import files')}</h2><p className="pf-cloud-privacy">{tr('SketchUp and COLLADA models and LayOut drawings are converted and saved to your library.')}</p></div>
+        <button type="button" className="pf-iconbtn" aria-label={tr('Close import')} onClick={cancel}><Icon name="close" /></button></div>
       {error ? <p className="pf-account-error" role="alert">{error}</p> : null}
       <div className={`pf-import-drop${dragging ? ' is-dragging' : ''}`} onDragOver={event => { event.preventDefault(); if (!busy) setDragging(true); }}
-        onDragLeave={() => setDragging(false)} onDrop={drop} aria-label="Drop SketchUp or LayOut files here">
+        onDragLeave={() => setDragging(false)} onDrop={drop} aria-label={tr('Drop SketchUp or LayOut files here')}>
         <LuFolderInput size={30} aria-hidden="true" />
-        <p>Drag and drop .skp, .skb, .dae, .obj, .3ds, .stl, .dxf, .dwg, .gltf, .glb, .step, .stp, .zip, .kmz, or .layout files here</p>
-        <button type="button" className="pf-account-primary" disabled={busy} onClick={() => input.current?.click()}>Choose files</button>
-        <input ref={input} type="file" hidden multiple accept={IMPORT_FILE_ACCEPT} aria-label="Import SketchUp or LayOut files" onChange={pick} />
+        <p>{tr('Drag and drop .skp, .skb, .dae, .obj, .3ds, .stl, .dxf, .dwg, .gltf, .glb, .step, .stp, .zip, .kmz, or .layout files here')}</p>
+        <button type="button" className="pf-account-primary" disabled={busy} onClick={() => input.current?.click()}>{tr('Choose files')}</button>
+        <input ref={input} type="file" hidden multiple accept={IMPORT_FILE_ACCEPT} aria-label={tr('Import SketchUp or LayOut files')} onChange={pick} />
       </div>
-      {rejected.length ? <p className="pf-account-error" role="alert">Skipped {rejected.join(', ')}. {IMPORT_FILE_DESCRIPTION}</p> : null}
-      {files.length ? <ul className="pf-import-files" aria-label="Files to import">{files.map((file, index) => <li key={`${file.name}:${file.size}:${file.lastModified}`}>
+      {rejected.length ? <p className="pf-account-error" role="alert">{tr('Skipped')} {rejected.join(', ')}. {IMPORT_FILE_DESCRIPTION}</p> : null}
+      {files.length ? <ul className="pf-import-files" aria-label={tr('Files to import')}>{files.map((file, index) => <li key={`${file.name}:${file.size}:${file.lastModified}`}>
         <Icon name={/\.layout$/i.test(file.name) ? 'document-layout' : 'document-model'} size={16} />
         <span>{file.name}</span><small>{Math.max(1, Math.round(file.size / 1024))} KiB</small>
         {running?.index === index ? <small role="status">{running.stage ?? 'Converting'}…{stallNote(stalled)}</small>
           : <button type="button" aria-label={`Remove ${file.name}`} disabled={busy} onClick={() => setFiles(items => items.filter((_, i) => i !== index))}><LuX /></button>}
       </li>)}</ul> : null}
-      {outcomes ? <ul className="pf-import-results" aria-label="Import results">{outcomes.map((item, index) => <li key={index} className={item.status === 'failed' ? 'is-failed' : ''}>
+      {outcomes ? <ul className="pf-import-results" aria-label={tr('Import results')}>{outcomes.map((item, index) => <li key={index} className={item.status === 'failed' ? 'is-failed' : ''}>
         <strong>{item.name}</strong> <span>{item.status === 'failed' ? `Could not import: ${item.detail}` : item.detail}</span></li>)}</ul> : null}
       <div className="pf-import-destination">
-        <label>Project<select value={projectId} disabled={busy} onChange={event => { setProjectId(event.target.value); setFolderId(null); setNewFolder(null); }}>
-          {!projectId ? <option value="">Choose a project</option> : null}
+        <label>{tr('Project')}<select value={projectId} disabled={busy} onChange={event => { setProjectId(event.target.value); setFolderId(null); setNewFolder(null); }}>
+          {!projectId ? <option value="">{tr('Choose a project')}</option> : null}
           {projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label>Folder<select value={effectiveFolder ?? ''} disabled={busy || !projectId} onChange={event => setFolderId(event.target.value || null)}>
-          <option value="">Project root</option>
+        <label>{tr('Folder')}<select value={effectiveFolder ?? ''} disabled={busy || !projectId} onChange={event => setFolderId(event.target.value || null)}>
+          <option value="">{tr('Project root')}</option>
           {tree.map(item => <option key={item.folder.id} value={item.folder.id}>{`${'  '.repeat(item.depth)}${item.folder.name}`}</option>)}</select></label>
-        {newFolder === null ? <button type="button" disabled={busy || !projectId} onClick={() => setNewFolder('')}>New folder</button>
-          : <form className="pf-import-new-folder" aria-label="New folder" onSubmit={event => { event.preventDefault(); void createFolder(newFolder); }}>
-            <input aria-label="Folder name" value={newFolder} maxLength={100} disabled={busy} autoFocus onChange={event => setNewFolder(event.target.value)} />
-            <button type="submit" disabled={busy || !newFolder.trim()}>Create</button>
-            <button type="button" disabled={busy} onClick={() => setNewFolder(null)}>Cancel</button>
+        {newFolder === null ? <button type="button" disabled={busy || !projectId} onClick={() => setNewFolder('')}>{tr('New folder')}</button>
+          : <form className="pf-import-new-folder" aria-label={tr('New folder')} onSubmit={event => { event.preventDefault(); void createFolder(newFolder); }}>
+            <input aria-label={tr('Folder name')} value={newFolder} maxLength={100} disabled={busy} autoFocus onChange={event => setNewFolder(event.target.value)} />
+            <button type="submit" disabled={busy || !newFolder.trim()}>{tr('Create')}</button>
+            <button type="button" disabled={busy} onClick={() => setNewFolder(null)}>{tr('Cancel')}</button>
           </form>}
       </div>
       <footer className="pf-cloud-footer">
         <span role="status">{running ? `Importing ${running.index + 1} of ${files.length}…` : preparing ? 'Preparing your library…' : destination ? `Saving to ${destination}` : ''}</span>
-        <button type="button" onClick={cancel}>{outcomes ? 'Done' : 'Cancel'}</button>
+        <button type="button" onClick={cancel}>{outcomes ? tr('Done') : tr('Cancel')}</button>
         <button type="button" className="pf-account-primary" disabled={busy || !files.length || !projectId} onClick={() => { void start(); }}>
-          {files.length > 1 ? `Import ${files.length} files` : 'Import'}</button>
+          {files.length > 1 ? tr('Import {count} files').replace('{count}', String(files.length)) : tr('Import')}</button>
       </footer>
     </div>
   </div>, document.body);

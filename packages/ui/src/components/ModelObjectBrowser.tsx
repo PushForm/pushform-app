@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { browserSelectionRange } from './browserSelectionRange';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { CSSProperties, JSX, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
@@ -40,6 +41,7 @@ const KIND_NAMES: Record<ModelBrowserKind, string> = { group: 'Group', component
  * panel, with the Layout object browser's look and keys. Selection, hiding, locking and renames go through commands.
  */
 export function ModelObjectBrowser(): JSX.Element {
+  const tr = useTranslate();
   const app = useApp();
   const refs = useSelectionRefs();
   const context = useEditContext();
@@ -252,15 +254,15 @@ export function ModelObjectBrowser(): JSX.Element {
           aria-describedby={tagTooltip?.key === node.key ? `${idPrefix}-tag-tooltip` : undefined}
           style={{ backgroundColor: rgbToCss(tag.color) }}
           onMouseEnter={event => showTagTooltip(node.key, event.currentTarget)} onMouseLeave={() => setTagTooltip(null)} /> : null}
-        {current ? <span className="pf-layout-browser-flag" role="img" aria-label="Open for editing" title="Open for editing"><PiPencilSimple /></span> : null}
+        {current ? <span className="pf-layout-browser-flag" role="img" aria-label={tr('Open for editing')} title={tr('Open for editing')}><PiPencilSimple /></span> : null}
         {description ? <span id={hiddenId} className="pf-layout-browser-sr">{description}</span> : null}
         <button type="button" tabIndex={-1} aria-label={`Show ${node.label}`} aria-pressed={!dimmed} disabled={blockedVisibility}
-          className={`pf-layout-browser-toggle${dimmed ? ' is-on' : ''}`} title={blockedVisibility ? `${description}. Show its tag or ancestor first.` : `${node.hidden ? 'Show' : 'Hide'} ${what}`}
+          className={`pf-layout-browser-toggle${dimmed ? ' is-on' : ''}`} title={blockedVisibility ? `${description}. Show its tag or ancestor first.` : `${node.hidden ? 'Show' : tr('Hide')} ${what}`}
           onDoubleClick={stop} onClick={event => { event.stopPropagation(); setHidden(node, !node.hidden); }}>
           {/* The Layout object browser's eye and lock icons. */}
           <Icon name={dimmed ? 'eye-off' : 'eye'} size={TOGGLE_ICON_PX} /></button>
         {node.locked !== undefined ? <button type="button" tabIndex={-1} aria-label={`Lock ${node.label}`} aria-pressed={node.locked}
-          className={`pf-layout-browser-toggle${node.locked ? ' is-on' : ''}`} title={`${node.locked ? 'Unlock' : 'Lock'} ${what}`}
+          className={`pf-layout-browser-toggle${node.locked ? ' is-on' : ''}`} title={`${node.locked ? tr('Unlock') : tr('Lock')} ${what}`}
           onDoubleClick={stop} onClick={event => { event.stopPropagation(); run('instance.setLocked', { refs: [node.ref], locked: !node.locked }); }}>
           <Icon name={node.locked ? 'lock' : 'unlock'} size={TOGGLE_ICON_PX} /></button>
           // Solids keep the lock's place so names and eyes line up.
@@ -275,8 +277,8 @@ export function ModelObjectBrowser(): JSX.Element {
   return <div className="pf-layout-object-browser pf-model-object-browser">
     {tagTooltip && tooltipTag && section === 'objects' ? createPortal(<TagTooltip id={`${idPrefix}-tag-tooltip`} name={tooltipTag.name}
       color={tooltipTag.color} left={tagTooltip.left} top={tagTooltip.top} />, document.body) : null}
-    <h2 className="pf-layout-browser-title">Object browser</h2>
-    <div className="pf-tabs pf-model-browser-tabs" role="tablist" aria-label="Object browser sections">
+    <h2 className="pf-layout-browser-title">{tr('Object browser')}</h2>
+    <div className="pf-tabs pf-model-browser-tabs" role="tablist" aria-label={tr('Object browser sections')}>
       {(['objects', 'tags'] as const).map(name => <button key={name} type="button" role="tab" className={`pf-tab${section === name ? ' is-active' : ''}`}
         id={`${idPrefix}-${name}-tab`} aria-controls={`${idPrefix}-${name}-panel`} aria-selected={section === name}
         tabIndex={section === name ? 0 : -1} onClick={() => setSection(name)}
@@ -286,10 +288,10 @@ export function ModelObjectBrowser(): JSX.Element {
             const next = event.key === 'Home' ? 'objects' : event.key === 'End' ? 'tags' : section === 'objects' ? 'tags' : 'objects';
             setSection(next); document.getElementById(`${idPrefix}-${next}-tab`)?.focus();
           } else if (!modelBrowserPassesKey(event.nativeEvent)) event.stopPropagation();
-        }}>{name === 'objects' ? 'Objects' : 'Tags'}</button>)}
+        }}>{name === 'objects' ? tr('Objects') : tr('Tags')}</button>)}
     </div>
     <div role="tabpanel" id={`${idPrefix}-objects-panel`} aria-labelledby={`${idPrefix}-objects-tab`} hidden={section !== 'objects'}>
-      <ul ref={treeRef} role="tree" aria-label="Object browser" aria-multiselectable="true" className="pf-layout-browser-tree" onKeyDown={onTreeKeyDown}>
+      <ul ref={treeRef} role="tree" aria-label={tr('Object browser')} aria-multiselectable="true" className="pf-layout-browser-tree" onKeyDown={onTreeKeyDown}>
         {tree.map((node, index) => renderNode(node, tree.length, index + 1))}
       </ul>
       {tree.length ? null : <p className="pf-model-browser-empty">Solids, groups, components, text and section planes you make appear here.</p>}

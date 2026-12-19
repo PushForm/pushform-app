@@ -165,3 +165,24 @@ it('falls back to Home for a corrupt snapshot and ignores another account’s re
   expect(screen.queryByLabelText('3D viewport')).toBeNull();
   expect(sessionStorage.getItem('pushform:account:bob:pushform:workspace-screen:v1')).toBe('workspace');
 });
+
+it('switches languages in place and preserves document names and drafts', async () => {
+  const { cloud, api } = await signedIn();
+  render(<App cloud={cloud} cloudFiles={api} />);
+  const picker = await screen.findByRole('combobox', { name: 'Language' });
+  try {
+    fireEvent.change(picker, { target: { value: 'es' } });
+    expect(document.documentElement.lang).toBe('es');
+    expect(localStorage.getItem('pushform.language')).toBe('es');
+    fireEvent.click(await screen.findByRole('button', { name: /Crear un modelo/ }));
+    fireEvent.change(screen.getByLabelText('Nombre del documento'), { target: { value: 'Rectangle' } });
+    fireEvent.change(screen.getByLabelText('Idioma'), { target: { value: 'fr' } });
+    expect(screen.getByDisplayValue('Rectangle')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Créer un document' }));
+    expect(await screen.findByLabelText('Modèle 3D: Rectangle')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Menu principal'));
+    expect(screen.getByRole('menuitem', { name: 'Nouveau modèle' })).toBeTruthy();
+  } finally {
+    fireEvent.change(screen.getByRole('combobox', { name: /^(Language|Idioma|Langue)$/ }), { target: { value: 'en' } });
+  }
+});

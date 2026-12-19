@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
+import { useTranslate } from '../language';
 import { useContext, useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -49,11 +50,12 @@ export function AccountControl({ cloud: supplied, onExtensions, compact = false 
   if (state.status !== 'signedIn' || !state.user) return <></>;
   // The header names the account holder once their profile is known; the email stays in the tooltip.
   const profile = profileState.ownerId === state.user.id ? profileState.profile : null;
+  const tr = useTranslate();
   const name = profile ? cloudProfileFullName(profile) : state.user.email;
   return <>
     <button type="button" className={`pf-account-button${compact ? ' is-compact' : ''}`}
-      aria-label={`Account: ${profile ? `${name}, ${state.user.email}` : name}`}
-      title={`Account: ${profile ? `${name} (${state.user.email})` : name}`} onClick={() => setOpen(true)}>
+      aria-label={`${tr('Account')}: ${profile ? `${name}, ${state.user.email}` : name}`}
+      title={`${tr('Account')}: ${profile ? `${name} (${state.user.email})` : name}`} onClick={() => setOpen(true)}>
       <Icon name="account" />{!compact && <span>{name}</span>}
     </button>
     {open ? <AccountDialog cloud={cloud} state={state} profiles={profile ? profiles : null} profileState={profileState}
@@ -68,6 +70,7 @@ function AccountDialog({ cloud, state, profiles, profileState, account, accountS
   /** Only while the account's deletion and export state has loaded. */
   account: CloudAccountStore | null; accountState: CloudAccountState; onClose: () => void; onExtensions?: (() => void) | undefined;
 }): JSX.Element {
+  const tr = useTranslate();
   const billing = useContext(BillingContext);
   const billingState = useBillingState(billing);
   const dialog = useRef<HTMLDivElement>(null), close = useRef(onClose);
@@ -105,32 +108,32 @@ function AccountDialog({ cloud, state, profiles, profileState, account, accountS
     && (billingState.summary?.subscription?.status === 'active' || billingState.summary?.subscription?.status === 'trialing');
   return createPortal(<div className="pf-modal-backdrop">
     <div ref={dialog} className="pf-modal pf-account-dialog" role="dialog" aria-modal="true" aria-labelledby="pf-account-title">
-      <div className="pf-account-heading"><div className="pf-account-title-row"><h2 id="pf-account-title">Your account</h2>
+      <div className="pf-account-heading"><div className="pf-account-title-row"><h2 id="pf-account-title">{tr('Your account')}</h2>
         {pro ? <span className="pf-account-pro">Pro</span> : null}</div>
-        <button type="button" className="pf-iconbtn" aria-label="Close account dialog" onClick={onClose}><Icon name="close" /></button>
+        <button type="button" className="pf-iconbtn" aria-label={tr('Close account dialog')} onClick={onClose}><Icon name="close" /></button>
       </div>
       {state.error ? <p className="pf-account-error" role="alert">{state.error}</p> : null}
       <div className="pf-account-session-row">
-        <p>Signed in as <strong>{state.user?.email}</strong></p>
+        <p>{tr('Signed in as')} <strong>{state.user?.email}</strong></p>
         <button className="pf-btn" type="button" disabled={pending} onClick={() => {
           void cloud.signOut().then(ok => { if (ok) close.current(); });
-        }}>{state.pending === 'signingOut' ? 'Signing out…' : 'Sign out'}</button>
+        }}>{state.pending === 'signingOut' ? tr('Signing out…') : tr('Sign out')}</button>
       </div>
       {profiles ? <section className="pf-account-profile" aria-labelledby="pf-account-profile-title">
-        <h3 id="pf-account-profile-title">Profile</h3>
-        <p>Your name and company also fill the account auto-text in Layout documents.</p>
+        <h3 id="pf-account-profile-title">{tr('Profile')}</h3>
+        <p>{tr('Your name and company also fill the account auto-text in Layout documents.')}</p>
         <ProfileForm profiles={profiles} state={profileState} submitLabel="Save profile" savingLabel="Saving…" termsLocked
           mailingPreference={<MailingPreference key={profileState.ownerId} profiles={profiles} />} />
       </section> : null}
       {billing && billingState.ownerId === state.user?.id ? <AccountBilling key={billingState.ownerId} billing={billing} state={billingState} /> : null}
       {accountState.ownerId === state.user?.id && accountState.error ? <p className="pf-account-error" role="alert">{accountState.error}</p> : null}
       {onExtensions ? <section className="pf-account-extensions" aria-labelledby="pf-account-extensions-title">
-        <h3 id="pf-account-extensions-title">Extensions</h3>
-        <p>Add features to PushForm, and see what your extensions can do.</p>
-        <button type="button" className="pf-btn" onClick={onExtensions}>Manage extensions…</button>
+        <h3 id="pf-account-extensions-title">{tr('Extensions')}</h3>
+        <p>{tr('Add features to PushForm, and see what your extensions can do.')}</p>
+        <button type="button" className="pf-btn" onClick={onExtensions}>{tr('Manage extensions…')}</button>
       </section> : null}
       <details className="pf-account-danger-zone">
-        <summary tabIndex={0}>Danger Zone</summary>
+        <summary tabIndex={0}>{tr('Danger Zone')}</summary>
         <div className="pf-account-danger-content">
           {account ? <>
             <ExportSection account={account} state={accountState} email={state.user?.email ?? 'your email address'} />
@@ -143,6 +146,7 @@ function AccountDialog({ cloud, state, profiles, profileState, account, accountS
 }
 
 export function MailingPreference({ profiles }: { profiles: CloudProfileStore }): JSX.Element | null {
+  const tr = useTranslate();
   const [choice, setChoice] = useState<boolean | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -156,7 +160,7 @@ export function MailingPreference({ profiles }: { profiles: CloudProfileStore })
     return () => { active = false; };
   }, [profiles, retry]);
   if (!profiles.readMailingPreference || !profiles.saveMailingPreference) return null;
-  return <section aria-label="Mailing list">
+  return <section aria-label={tr('Mailing list')}>
     <label className="pf-profile-check"><input type="checkbox" checked={choice ?? false}
       disabled={choice === null || pending} onChange={event => {
         const next = event.target.checked;
@@ -164,9 +168,9 @@ export function MailingPreference({ profiles }: { profiles: CloudProfileStore })
         void profiles.saveMailingPreference!(next).then(value => { setChoice(value); setSaved(true); })
           .catch(() => setError('Could not save your mailing preference. Please try again.'))
           .finally(() => setPending(false));
-      }} /><span>Join the mailing list (optional)</span></label>
-    <p>PushForm news and updates. You can leave at any time. Email unsubscribe links are handled separately.</p>
-    {error ? <p role="alert">{error} {choice === null ? <button type="button" onClick={() => setRetry(value => value + 1)}>Try again</button> : null}</p> : null}
+      }} /><span>{tr('Join the mailing list (optional)')}</span></label>
+    <p>{tr('PushForm news and updates. You can leave at any time. Email unsubscribe links are handled separately.')}</p>
+    {error ? <p role="alert">{error} {choice === null ? <button type="button" onClick={() => setRetry(value => value + 1)}>{tr('Try again')}</button> : null}</p> : null}
     {pending ? <p role="status">Saving mailing preference…</p> : saved ? <p role="status">Your mailing preference was saved.</p> : null}
   </section>;
 }

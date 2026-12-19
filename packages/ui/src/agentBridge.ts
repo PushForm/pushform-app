@@ -29,6 +29,7 @@ type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
 type SocketFactory = (url: string) => WebSocket;
 
 export interface AgentBridgeOptions {
+  readonly ownerId: string;
   readonly storage?: Storage | null;
   readonly socket?: SocketFactory;
   /** Names this window to the agent. */
@@ -55,12 +56,14 @@ export class AgentBridgeConnection {
   private tools = new WeakMap<DocumentTab, DocumentToolSession>();
   private sentDocument = '';
   private readonly unsubscribe: () => void;
+  private readonly storageKey: string;
   private readonly storage: Storage | null;
   private readonly open: SocketFactory;
   private readonly app: string;
   private disposed = false;
 
-  constructor(private readonly session: DocumentSession, options: AgentBridgeOptions = {}) {
+  constructor(private readonly session: DocumentSession, options: AgentBridgeOptions) {
+    this.storageKey = `${STORAGE_KEY}:${options.ownerId}`;
     this.storage = options.storage === undefined ? browserStorage() : options.storage;
     this.open = options.socket ?? ((url) => new WebSocket(url));
     this.app = options.app ?? 'PushForm';
@@ -77,12 +80,12 @@ export class AgentBridgeConnection {
 
   /** Pair with the agent listening on `port`, and keep reconnecting until `disconnect`. */
   connect(settings: AgentBridgeSettings): void {
-    try { this.storage?.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch { /* Optional: pairing is asked again after a reload. */ }
+    try { this.storage?.setItem(this.storageKey, JSON.stringify(settings)); } catch { /* Optional: pairing is asked again after a reload. */ }
     this.start(settings);
   }
 
   disconnect(error?: string): void {
-    try { this.storage?.removeItem(STORAGE_KEY); } catch { /* Nothing kept. */ }
+    try { this.storage?.removeItem(this.storageKey); } catch { /* Nothing kept. */ }
     this.stop();
     this.set({ status: 'off', error });
   }
@@ -96,7 +99,7 @@ export class AgentBridgeConnection {
 
   private saved(): AgentBridgeSettings | null {
     try {
-      const value: unknown = JSON.parse(this.storage?.getItem(STORAGE_KEY) ?? 'null');
+      const value: unknown = JSON.parse(this.storage?.getItem(this.storageKey) ?? 'null');
       if (value && typeof value === 'object' && typeof (value as AgentBridgeSettings).port === 'number' && typeof (value as AgentBridgeSettings).code === 'string') return value as AgentBridgeSettings;
     } catch { /* Ignore a damaged entry. */ }
     return null;
@@ -131,10 +134,47 @@ export class AgentBridgeConnection {
       return;
     }
     this.socket = socket;
+    const nonce = crypto.randomUUID();
     socket.onopen = () => {
-      this.send({ type: 'hello', version: AGENT_BRIDGE_VERSION, code: settings.code, app: this.app, document: this.document() });
+      if (this.socket === socket) this.send({ type: 'hello', version: AGENT_BRIDGE_VERSION, nonce });
     };
-    socket.onmessage = (event) => void this.receive(socket, event.data);
+    let phase: 'challenge' | 'verifying' | 'welcome' | 'ready' = 'challenge';
+    socket.onmessage = async (event) => {
+      if (this.socket !== socket) return;
+      try {
+        const message = agentBridgeServerMessageSchema.parse(JSON.parse(event.data));
+        if (message.type === 'challenge' && phase === 'challenge' && message.version === AGENT_BRIDGE_VERSION) {
+          phase = 'verifying';
+          const encoder = new TextEncoder();
+          const secret = settings.code.toUpperCase().replace(/[\s-]/g, '');
+          const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+          const payload = (role: string) => encoder.encode(`pushform-v2:${role}:${nonce}:${message.nonce}`);
+          const proof = Uint8Array.from(message.proof.match(/../g)!, pair => parseInt(pair, 16));
+          const valid = await crypto.subtle.verify('HMAC', key, proof, payload('server'));
+          if (this.socket !== socket) return;
+          if (!valid) { this.disconnect(closeReason(AGENT_BRIDGE_CLOSE.badCode)!); return; }
+          const signature = await crypto.subtle.sign('HMAC', key, payload('app'));
+          if (this.socket !== socket) return;
+          phase = 'welcome';
+          this.sentDocument = this.shownDocument();
+          this.send({ type: 'auth', proof: Array.from(new Uint8Array(signature), b => b.toString(16).padStart(2, '0')).join(''),
+            app: this.app, document: this.document() });
+          return;
+        }
+        if (message.type === 'welcome' && phase === 'welcome' && message.version === AGENT_BRIDGE_VERSION) {
+          phase = 'ready';
+          this.set({ status: 'connected', port: settings.port, agent: message.agent });
+          this.sendDocument();
+          return;
+        }
+        if (message.type === 'call' && phase === 'ready') {
+          const result = await this.run(message.id, message.name, message.input, message.documentId);
+          if (this.socket === socket) this.send(result);
+          return;
+        }
+      } catch { /* Fail closed on malformed or unsupported messages. */ }
+      if (this.socket === socket) this.disconnect('Invalid agent handshake or message. Update both PushForm and pushform-mcp.');
+    };
     socket.onclose = (event) => {
       if (this.socket !== socket) return;
       this.socket = null;
@@ -147,26 +187,13 @@ export class AgentBridgeConnection {
     };
   }
 
-  private async receive(socket: WebSocket, data: unknown): Promise<void> {
-    if (typeof data !== 'string' || this.socket !== socket) return;
-    let parsed;
-    try { parsed = agentBridgeServerMessageSchema.safeParse(JSON.parse(data)); } catch { return; }
-    if (!parsed.success) return;
-    const message = parsed.data;
-    if (message.type === 'welcome') {
-      if (this.settings) this.set({ status: 'connected', port: this.settings.port, agent: message.agent });
-      return;
-    }
-    const result = await this.run(message.id, message.name, message.input);
-    if (this.socket === socket) this.send(result);
-  }
-
   /** One tool call, on whichever model tab is active when it arrives. Failures are error results, never exceptions. */
-  private async run(id: number, name: string, input: unknown): Promise<AgentBridgeAppMessage> {
+  private async run(id: number, name: string, input: unknown, documentId: string | null): Promise<AgentBridgeAppMessage> {
     const error = (content: string): AgentBridgeAppMessage => ({ type: 'result', id, content: JSON.stringify({ ok: false, error: { code: 'unavailable', message: content } }), isError: true });
     if (!AGENT_BRIDGE_TOOL_NAMES.has(name)) return error(`${name} is not a tool this window runs.`);
     const tab = this.session.active;
     if (tab.type !== 'model') return error('The active tab is not a 3D model. Ask the user to bring a 3D model tab forward; nothing was changed.');
+    if (tab.id !== documentId) return error('The active document changed. Read the model again before retrying.');
     let tools = this.tools.get(tab);
     if (!tools) {
       const made = documentToolsFor(this.session, tab, undefined, undefined, undefined, AGENT_BRIDGE_CLIENT);
@@ -184,7 +211,7 @@ export class AgentBridgeConnection {
 
   private document(): AgentBridgeDocument {
     const tab = this.session.active;
-    return tab.type === 'model' ? { name: tab.name, revision: tab.app.document.doc.version } : null;
+    return tab.type === 'model' ? { id: tab.id, name: tab.name, revision: tab.app.document.doc.version } : null;
   }
 
   /** What the agent was last told about: the active model tab and its name. */
@@ -208,7 +235,6 @@ export class AgentBridgeConnection {
 
   private set(state: AgentBridgeState): void {
     this.state = state;
-    if (state.status === 'connected') this.sentDocument = this.shownDocument();
     for (const listener of this.listeners) listener();
   }
 }

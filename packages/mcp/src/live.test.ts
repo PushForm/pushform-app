@@ -5,7 +5,7 @@ import { WebSocket } from 'ws';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { AGENT_BRIDGE_CLOSE, AGENT_BRIDGE_TOOLS, AGENT_BRIDGE_VERSION, MODEL_TOOLS, type AgentBridgeServerMessage } from '@pushform/extension-protocol';
-import { LiveBridge, STATUS_TOOL, createLiveMcpServer, liveInstructions, normalizeCode, pairingCode } from './live';
+import { LiveBridge, STATUS_TOOL, createLiveMcpServer, liveInstructions, normalizeCode, pairingProof, pairingCode } from './live';
 
 const cleanups: (() => void | Promise<void>)[] = [];
 afterEach(async () => {
@@ -47,10 +47,16 @@ async function app(live: LiveBridge, code: string, document: { name: string; rev
   });
   const closed = new Promise<number>((resolve) => socket.on('close', (code) => resolve(code)));
   await new Promise((resolve) => socket.once('open', resolve));
-  socket.send(JSON.stringify({ type: 'hello', version: AGENT_BRIDGE_VERSION, code, app: 'PushForm test', document }));
+  const nonce = crypto.randomUUID();
+  socket.send(JSON.stringify({ type: 'hello', version: AGENT_BRIDGE_VERSION, nonce }));
   cleanups.push(() => socket.terminate());
   let read = 0;
   const next = () => (read < messages.length ? Promise.resolve(messages[read++]!) : new Promise<AgentBridgeServerMessage>((resolve) => waiting.push((m) => { read++; resolve(m); })));
+  const challenge = await next();
+  if (challenge.type !== 'challenge') throw new Error('Expected challenge');
+  expect(challenge.proof).toBe(pairingProof(live.code, 'server', nonce, challenge.nonce));
+  socket.send(JSON.stringify({ type: 'auth', proof: pairingProof(code, 'app', nonce, challenge.nonce),
+    app: 'PushForm test', document: document && { ...document, id: 'tab-1' } }));
   return { socket, messages, closed, next };
 }
 
@@ -148,6 +154,24 @@ describe('live MCP server', () => {
     await second.closed;
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect((await status(client)).connected).toBe(false);
+  });
+
+  it('rejects queued edits after a tab switch, even with the same name and revision', async () => {
+    const { client, live } = await bridge();
+    const window = await app(live, live.code);
+    await window.next();
+    const first = client.callTool({ name: MODEL_TOOLS.getDocument.name, arguments: {} });
+    const call = await window.next();
+    if (call.type !== 'call') throw new Error('Expected call');
+    expect(call.documentId).toBe('tab-1');
+    const queued = client.callTool({ name: MODEL_TOOLS.applyOperations.name, arguments: {} }) as Promise<Result>;
+    const changed = new Promise<void>((resolve) => { const off = live.onChange(() => { off(); resolve(); }); });
+    window.socket.send(JSON.stringify({ type: 'document', document: { id: 'tab-2', name: 'Shed.pf', revision: 3 } }));
+    await changed;
+    window.socket.send(JSON.stringify({ type: 'result', id: call.id, content: '{}', isError: false }));
+    await first;
+    expect((await queued).content[0]?.text).toContain('changed');
+    expect(window.messages.filter(m => m.type === 'call')).toHaveLength(1);
   });
 
   it('times out a call the window never answers', async () => {

@@ -28,6 +28,8 @@ Claude Desktop (`claude_desktop_config.json`):
 { "mcpServers": { "pushform": { "command": "node", "args": ["/path/to/pushform-app/packages/mcp/bin/pushform-mcp.mjs", "--live", "--code", "MY-CODE-1234"] } } }
 ```
 
+Bridge version 2 requires updating PushForm and pushform-mcp together. Pair again after upgrading. Both sides verify the pairing code with fresh challenges before the app shares document details. Use a long, randomly generated code for persistent connections and replace the example value above. Each account remembers its own pairing. Signing out closes the connection. Switching tabs or windows invalidates queued calls targeting the previous model.
+
 Only one PushForm window can be connected at a time. If a second window pairs, it takes over and the first is disconnected.
 
 ## `--headless`: a model of its own

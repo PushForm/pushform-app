@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
 import type { ProjectActivitySink } from '@pushform/cloud';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { JSX } from 'react';
 import { createPortal } from 'react-dom';
 import { CommonsBrowser } from './components/CommonsBrowser';
@@ -313,8 +313,13 @@ function WorkspaceSession({ app: given, cloud, cloudFiles, buildInfo, initialScr
   }, [autosave]);
   useSyncExternalStore(session.subscribe, () => session.revision);
   /** The live agent bridge: an AI agent on this computer (pushform-mcp --live) edits the active model as the user watches. */
-  const [agentBridge] = useState(() => new AgentBridgeConnection(session));
-  useEffect(() => () => agentBridge.dispose(), [agentBridge]);
+  const [agentBridge, setAgentBridge] = useState<AgentBridgeConnection | null>(null);
+  useLayoutEffect(() => {
+    if (locked) { setAgentBridge(null); return; }
+    const bridge = new AgentBridgeConnection(session, { ownerId });
+    setAgentBridge(bridge);
+    return () => bridge.dispose();
+  }, [locked, ownerId, session]);
   const commonsOpening = !locked && commonsIntent ? <CommonsOpening intent={commonsIntent} filesUrl={commons?.filesUrl} cloud={cloud} session={session}
     done={() => { setCommonsIntent(null); commons?.handled(); }} opened={() => setHome(false)} /> : null;
   const active = session.active;
@@ -435,7 +440,7 @@ function WorkspaceSession({ app: given, cloud, cloudFiles, buildInfo, initialScr
   /** The rail and its dock open the editor area, in the right-hand panels' band between tool row and status bar. */
   const companionBrowser = guidanceBrowserTab === active.id && sidePanel === 'requests';
   const browserVisible = sidePanel === 'objects' || companionBrowser;
-  const agentControl = commonsShown ? null : <AgentConnect bridge={agentBridge} />;
+  const agentControl = commonsShown || !agentBridge ? null : <AgentConnect bridge={agentBridge} />;
   const fileStatus = commonsShown ? <span className="pf-local-file-status">Commons</span> : autosave ? <AutosaveIndicator autosave={autosave} session={session} files={cloudFiles} tab={active}
     onSave={() => session.activeCommands.tryExecute('file.save')} onSaveCopy={() => session.activeCommands.tryExecute('file.saveAs')}/>
     : <span className="pf-local-file-status">{session.isDirty(active) ? 'Unsaved changes' : active.identity ? 'File saved' : 'Not saved yet'}</span>;

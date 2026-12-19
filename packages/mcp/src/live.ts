@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 PushForm contributors
-import { randomInt, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomUUID, randomInt, timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolResult, type Tool } from '@modelcontextprotocol/sdk/types.js';
@@ -28,9 +28,8 @@ export function normalizeCode(code: string): string {
   return code.toUpperCase().replace(/[\s-]/g, '');
 }
 
-function sameCode(a: string, b: string): boolean {
-  const x = Buffer.from(normalizeCode(a)), y = Buffer.from(normalizeCode(b));
-  return x.length === y.length && timingSafeEqual(x, y);
+export function pairingProof(code: string, role: 'server' | 'app', client: string, server: string): string {
+  return createHmac('sha256', normalizeCode(code)).update(`pushform-v2:${role}:${client}:${server}`).digest('hex');
 }
 
 /** How long a new connection has to say `hello`, and how long a call may run before the agent is told it timed out. */
@@ -114,10 +113,17 @@ export class LiveBridge {
     return () => this.listeners.delete(listener);
   }
 
-  /** Run one tool in the paired app. Rejects with LiveBridgeUnavailable when no app is paired or it leaves mid-call. */
-  call(name: string, input: unknown): Promise<LiveCallResult> {
+  /** Capture the window and tab before the request joins the queue. */
+  target() {
+    return { socket: this.app?.socket, documentId: this.app?.document?.id ?? null };
+  }
+
+  call(name: string, input: unknown, target = this.target()): Promise<LiveCallResult> {
     const app = this.app;
     if (!app) return Promise.reject(new LiveBridgeUnavailable('No PushForm window is connected.'));
+    if (target.socket !== app.socket || target.documentId !== (app.document?.id ?? null)) {
+      return Promise.reject(new Error('The active document or window changed. Read the model again before retrying.'));
+    }
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -125,7 +131,7 @@ export class LiveBridge {
         reject(new Error(`PushForm did not answer ${name} within ${Math.round(this.callTimeoutMs / 1000)} s. It may still finish: read the model again before retrying.`));
       }, this.callTimeoutMs);
       this.pending.set(id, { resolve, reject, timer });
-      this.send(app.socket, { type: 'call', id, name, input });
+      this.send(app.socket, { type: 'call', documentId: target.documentId, id, name, input });
     });
   }
 
@@ -140,8 +146,12 @@ export class LiveBridge {
 
   private accept(socket: WebSocket): void {
     let paired = false;
+    const nonce = randomUUID();
+    let expected: string | undefined;
+    let refused = false;
     const hello = setTimeout(() => socket.close(AGENT_BRIDGE_CLOSE.protocol, 'No hello'), HELLO_TIMEOUT_MS);
     socket.on('message', (data, binary) => {
+      if (refused || socket.readyState !== socket.OPEN) return;
       let message: AgentBridgeAppMessage;
       try {
         if (binary) throw new Error('binary');
@@ -153,10 +163,17 @@ export class LiveBridge {
         return;
       }
       if (!paired) {
+        if (!expected) {
+          if (message.type !== 'hello') return socket.close(AGENT_BRIDGE_CLOSE.protocol, 'Expected hello');
+          if (message.version !== AGENT_BRIDGE_VERSION) return socket.close(AGENT_BRIDGE_CLOSE.version, 'Update PushForm');
+          expected = pairingProof(this.code, 'app', message.nonce, nonce);
+          this.send(socket, { type: 'challenge', version: AGENT_BRIDGE_VERSION, nonce,
+            proof: pairingProof(this.code, 'server', message.nonce, nonce) });
+          return;
+        }
         clearTimeout(hello);
-        if (message.type !== 'hello') return socket.close(AGENT_BRIDGE_CLOSE.protocol, 'Expected hello');
-        if (message.version !== AGENT_BRIDGE_VERSION) return socket.close(AGENT_BRIDGE_CLOSE.version, `This agent speaks bridge version ${AGENT_BRIDGE_VERSION}`);
-        if (!sameCode(message.code, this.code)) {
+        if (message.type !== 'auth' || !timingSafeEqual(Buffer.from(message.proof), Buffer.from(expected))) {
+          refused = true;
           this.log('a PushForm window offered the wrong pairing code');
           // A short pause makes guessing codes slow.
           setTimeout(() => socket.close(AGENT_BRIDGE_CLOSE.badCode, 'Wrong pairing code'), 500);
@@ -252,6 +269,7 @@ export function createLiveMcpServer(bridge: LiveBridge): Server {
   });
 
   server.setRequestHandler(CallToolRequestSchema, (request) => {
+    const target = bridge.target();
     const run = async (): Promise<CallToolResult> => {
       const { name, arguments: args = {} } = request.params;
       if (name === STATUS_TOOL) {
@@ -260,7 +278,7 @@ export function createLiveMcpServer(bridge: LiveBridge): Server {
       }
       if (!AGENT_BRIDGE_TOOL_NAMES.has(name)) return { content: [text(`Unknown tool: ${name}`)], isError: true };
       try {
-        const result = await bridge.call(name, args);
+        const result = await bridge.call(name, args, target);
         const content: CallToolResult['content'] = [text(result.content)];
         if (result.notice) content.push(text(result.notice));
         for (const image of result.images ?? []) content.push({ type: 'image', data: image.data, mimeType: image.mime });

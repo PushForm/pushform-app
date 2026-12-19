@@ -16,6 +16,15 @@ The four small arrows around the cube turn the view 45° at a time: the left and
 
 To hide or show the cube, choose **View › Navigation Cube**, or tick **Navigation Cube** in the Display panel. The choice is remembered on this computer and is not saved with the model.
 
+## Switch between perspective and parallel projection
+
+In Modeling, open the dropdown beneath the navigation cube in the upper right of the 3D view. It shows the current projection.
+
+- Choose **Parallel Projection** (also called orthographic) to keep parallel edges parallel. Click **Front** or **Top** on the cube for a straight-on view.
+- Choose **Perspective** to make distant objects appear smaller.
+
+If the cube is hidden, press **Ctrl+K** (**Cmd+K** on macOS), search for **Parallel Projection**, **Orthographic** or **Perspective**, and press **Enter**.
+
 ## Move geometry from a base point
 
 Select the geometry, choose **Move**, and click a base point. Move the pointer to preview the destination, then click again to finish, or press, drag and release. With nothing selected, pressing on something picks up what a Select click there would select, such as a whole solid, group or component; to move a single face or edge, select it first. Escape, or a second click on the base point before the pointer moves, cancels the move, and anything picked up that way is no longer selected. The moving outline includes geometry inside nested groups and components.

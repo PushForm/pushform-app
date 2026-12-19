@@ -25,6 +25,20 @@ afterEach(() => {
 const mount = () => render(<AppContext.Provider value={app}><NavigationCube /></AppContext.Provider>);
 const dir = () => { const s = app.viewport.camera.getState(); return v3normalize(v3sub(s.target, s.eye)); };
 
+it('switches projection and follows changes from command search and camera history', () => {
+  mount();
+  const picker = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Camera projection' });
+  expect(picker.value).toBe('perspective');
+  fireEvent.change(picker, { target: { value: 'parallel' } });
+  expect(app.viewport.camera.getState().projection).toBe('parallel');
+  act(() => { app.commands.tryExecute('camera.previous'); });
+  expect(picker.value).toBe('perspective');
+  act(() => { app.commands.tryExecute('camera.projection.parallel'); });
+  expect(picker.value).toBe('parallel');
+  fireEvent.change(picker, { target: { value: 'perspective' } });
+  expect(app.viewport.camera.getState().projection).toBe('perspective');
+});
+
 it('turns the camera to a clicked face, edge or corner and records the move for Previous', () => {
   mount();
   const before = app.viewport.camera.getState();

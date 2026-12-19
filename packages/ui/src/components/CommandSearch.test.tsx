@@ -46,6 +46,12 @@ const input = () => screen.getByRole('combobox', { name: 'Search tools and comma
 const options = () => screen.queryAllByRole('option').map((o) => o.textContent);
 
 describe('searchCommands', () => {
+  it('finds parallel projection by its orthographic alias and translated names', () => {
+    const a = boot();
+    for (const query of ['Orthographic', 'ortho', 'Ortográfica', 'Proyección paralela']) {
+      expect(searchCommands(a.commands, a.keymap, query, translator('es'))[0]?.id).toBe('camera.projection.parallel');
+    }
+  });
   it('ranks Save As ahead of Save as Template for its exact name, ignoring a dialog ellipsis', () => {
     const a = boot();
     for (const [id, title] of [['file.saveAs', 'Save As…'], ['file.saveTemplate', 'Save as Template…']] as const) {

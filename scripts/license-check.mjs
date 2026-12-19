@@ -183,7 +183,6 @@ export const NOT_SHIPPED = new Map([
  */
 export const NO_LICENSE_FILE = new Map([
   ['@pdf-lib/fontkit', 'published without a license file; MIT per its package.json and README'],
-  ['openskp', 'published without a license file; MIT per its package.json and README'],
   ['splaytree', 'published without a license file; MIT per its package.json'],
   ['standardwebhooks', 'published without a license file; MIT per its package.json'],
 ]);

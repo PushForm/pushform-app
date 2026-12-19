@@ -7,7 +7,7 @@ import {
 import { signedArea, triangulatePolygon } from '@pushform/geom';
 import type { Definition, Instance, Material, SkpModel } from 'openskp';
 import {
-  INCH, archiveFile, buildMeshGeometry, finishMeshImport, meshCountNotes, meshDefinition, setTextureTileSizes,
+  INCH, archiveFile, buildMeshGeometry, finishMeshImport, meshCountNotes, meshDefinition, meshModelDefaults, setTextureTileSizes,
   type ArchiveResources, type MeshCorner, type MeshGeometry, type MeshPlacement, meshPartFromGeometry,
   type MeshPartOptions,
 } from './meshImport';
@@ -347,8 +347,8 @@ export function colladaModel(root: XmlElement, warn: (message: string) => void, 
   const version = [root.attrs.version, child(child(asset ?? root, 'contributor') ?? root, 'authoring_tool')?.text.trim()]
     .filter(Boolean).join(', ').slice(0, 100);
   return { placements, meshParts, model: {
-    version, definitions, root: top, layers: [], pages: [], scenesUnread: 0, dimensions: [],
-    materials, materialsById: new Map(materials.map(m => [m.id!, m])), styles: [], units: null, unitsOptions: null, sectionDisplay: null, renderingOptions: null,
+    version, definitions, root: top, layers: [], pages: [], ...meshModelDefaults(), dimensions: [],
+    materials, materialsById: new Map(materials.map(m => [m.id!, m])), styles: [], units: null,
   } };
 }
 

@@ -32,12 +32,6 @@ export function dxfVersion(drawing: DxfDrawing): string {
   return release ? `AutoCAD ${release} DXF (${drawing.version})` : `DXF (${drawing.version})`;
 }
 
-/** A reader curve record, as PushForm's patched reader gives them, in inches. */
-interface ReaderCurve {
-  id: number; edges: number; polygon: boolean;
-  arc: { center: Vec3; normal: Vec3; xaxis: Vec3; yaxis: Vec3; startAngle: number; endAngle: number } | null;
-}
-
 /** Whether an elliptical arc is circular: perpendicular axes of one length. */
 function circular(curve: Extract<DxfCurve, { kind: 'arc' }>): boolean {
   const a = v3len(curve.u), b = v3len(curve.v);
@@ -54,7 +48,8 @@ function arcSegments(radius: number, sweep: number, full: boolean): number {
 /** The geometry of one definition: lines with their curve and layer, faces, and its curve records. */
 class DefinitionGeometry {
   readonly geometry: MeshGeometry = { polygons: [], lines: [], lineMeta: [] };
-  readonly curves: ReaderCurve[] = [];
+  readonly arcs: Definition['arcs'] = new Map();
+  private nextCurveId = 1;
   constructor(private readonly meters: number, private readonly tagOf: (layer: string) => string) {}
 
   private line(a: Vec3, b: Vec3, meta: MeshLineMeta): void {
@@ -79,10 +74,10 @@ class DefinitionGeometry {
       const basis = planeBasis(center, normal), local = basisToLocal(basis, startPoint), startAngle = Math.atan2(local[1], local[0]);
       const points: Vec3[] = tessellateCurve({ kind: full ? 'circle' : 'arc', center, normal, radius, startAngle, endAngle: startAngle + (full ? 2 * Math.PI : sweep), segments });
       if (full) points.push(points[0]!);
-      const id = this.curves.length + 1, inches = (v: Vec3): Vec3 => [v[0] / INCH, v[1] / INCH, v[2] / INCH];
-      this.curves.push({ id, edges: segments, polygon: false, arc: { center: inches(center), normal, xaxis: inches(basis.u.map(c => c * radius) as unknown as Vec3),
-        yaxis: inches(basis.v.map(c => c * radius) as unknown as Vec3), startAngle, endAngle: startAngle + (full ? 2 * Math.PI : sweep) } });
-      this.chain(points, { ...meta, curve: id });
+      const id = this.nextCurveId++, inches = (v: Vec3): [number, number, number] => [v[0] / INCH, v[1] / INCH, v[2] / INCH];
+      this.arcs.set(id, { radius: radius / INCH, isFullCircle: full, center: inches(center), normal: [...normal], xAxis: inches(basis.u.map(c => c * radius) as unknown as Vec3),
+        yAxis: inches(basis.v.map(c => c * radius) as unknown as Vec3), startAngle, endAngle: startAngle + (full ? 2 * Math.PI : sweep) });
+      this.chain(points, { ...meta, curveId: id });
       return;
     }
     // Ellipses and splines are sampled into freehand curves.
@@ -96,9 +91,8 @@ class DefinitionGeometry {
     } else points = curve.points.map(p => this.m(p));
     const distinct = points.filter((p, i) => i === 0 || Math.hypot(p[0] - points[i - 1]![0], p[1] - points[i - 1]![1], p[2] - points[i - 1]![2]) > MERGE_TOL);
     if (distinct.length < 2) return;
-    const id = this.curves.length + 1;
-    this.curves.push({ id, edges: distinct.length - 1, polygon: false, arc: null });
-    this.chain(distinct, { ...meta, curve: id });
+    const id = this.nextCurveId++;
+    this.chain(distinct, { ...meta, curveId: id });
   }
 
   face(corners: Vec3[]): void {
@@ -148,7 +142,7 @@ export async function readDxf(bytes: Uint8Array, options?: MeshImportOptions, on
       }
     }
     buildMeshGeometry(def, geometry.geometry, counts, () => false, new Map(), { paintBacks: true });
-    (def as Definition & { curves?: ReaderCurve[] }).curves = geometry.curves;
+    def.arcs = geometry.arcs;
     return def.faces.length > 0 || def.edges.length > 0 || def.instances.length > 0;
   };
   /** The definition of a block, built once; null when the block holds nothing imported, undefined when it contains itself. */

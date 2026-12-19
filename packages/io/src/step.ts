@@ -2,7 +2,7 @@
 // Copyright 2026 PushForm contributors
 import { type Vec3 } from '@pushform/core';
 import type { Definition, Instance, Material } from 'openskp';
-import { IDENTITY_PLACEMENT, INCH, finishMeshImport, meshDefinition, meshMaterial, type MeshPlacement } from './meshImport';
+import { IDENTITY_PLACEMENT, INCH, finishMeshImport, meshDefinition, meshModelDefaults, meshMaterial, type MeshPlacement } from './meshImport';
 import { MAX_SKETCHUP_BYTES, type ImportFormat, type ImportProgress, type ImportedMeshPart, type SketchUpImport } from './sketchup';
 import { loadStepReader } from './stepModule';
 import { decodeStepPreview, decodeStepResult, stepReaderError, type StepPreview, type StepReaderModule, type StepReaderResult } from './stepWasm';
@@ -213,7 +213,7 @@ export async function readStep(bytes: Uint8Array, onProgress?: (p: ImportProgres
     }
   }
   const version = [header.schema ?? result.schema, system].filter(Boolean).join(', ') || 'STEP';
-  const model = { version, definitions, root, layers: [], pages: [], scenesUnread: 0, dimensions: [], materials,
-    materialsById: new Map(materials.map(m => [m.id!, m])), styles: [], units: null, unitsOptions: null, sectionDisplay: null, renderingOptions: null };
+  const model = { version, definitions, root, layers: [], pages: [], ...meshModelDefaults(), dimensions: [], materials,
+    materialsById: new Map(materials.map(m => [m.id!, m])), styles: [], units: null };
   return finishMeshImport(model, placements, STEP_FORMAT, warnings, onProgress, { meshParts, allowEmpty: true });
 }

@@ -3,7 +3,7 @@
 import { LENGTH_TOL, RATIO_TOL, m4identity, m4invert, m4mul, m4scaling, m4translation, v3len, v3normalize, type MMat4, type Vec2, type Vec3 } from '@pushform/core';
 import type { Definition, Instance, Material, SkpModel } from 'openskp';
 import {
-  INCH, archiveFile, buildMeshGeometry, finishMeshImport, meshCountNotes, meshDefinition, meshMaterial, setTextureTileSizes,
+  INCH, archiveFile, buildMeshGeometry, finishMeshImport, meshCountNotes, meshDefinition, meshModelDefaults, meshMaterial, setTextureTileSizes,
   type ArchiveResources, type MeshCorner, type MeshGeometry, type MeshPlacement, meshPartFromGeometry,
   type MeshPartOptions,
 } from './meshImport';
@@ -427,8 +427,8 @@ export function gltfModel(json: Gltf, bin: Uint8Array | null, warn: (message: st
 
   const version = [json.asset?.version, json.asset?.generator].filter(Boolean).join(', ').slice(0, 100);
   return { placements, meshParts, model: {
-    version, definitions, root: top, layers: [], pages: [], scenesUnread: 0, dimensions: [],
-    materials, materialsById: new Map(materials.map(m => [m.id!, m])), styles: [], units: null, unitsOptions: null, sectionDisplay: null, renderingOptions: null,
+    version, definitions, root: top, layers: [], pages: [], ...meshModelDefaults(), dimensions: [],
+    materials, materialsById: new Map(materials.map(m => [m.id!, m])), styles: [], units: null,
   } };
 }
 

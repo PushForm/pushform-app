@@ -10,12 +10,13 @@ import { meshTopologyProblems } from '@pushform/kernel';
 import { addThroughSplits, insertSplits, shadedRegion, splitSegment, type FacePiece, type ShadedRegion } from './sketchupCrossingFaces';
 import type { BackgroundStyle, CurveKind, EdgeStyle, EdgeStyleMode, FaceStyle, FaceStyleMode, ModelingColors, MeshPartGeometry, MeshPartSource } from '@pushform/model';
 import { fastHash, hashImageBytes, imageSizeFromHeader } from '@pushform/model';
+import { type SketchUpFont, sceneRenderingOptions, sketchUpMetadata } from './sketchupRendering';
 import { TiffError, tiffToPng } from './tiff';
 import type {
-  ConstructionLine, ConstructionPoint, Definition, Dimension, Edge, Face, Material, SectionPlane, SkpModel,
+  ArcCurve, ConstructionLine, ConstructionPoint, Definition, Dimension, Edge, Face, Material, SectionPlane, SkpModel,
 } from 'openskp';
 
-// Fields PushForm's reader patch adds (patches/openskp@1.3.0.patch): tags, hidden guides, the active
+// Optional import metadata: tags, hidden guides, the active
 // section plane, and what a dimension measures (0 its points' distance, 1 along planeX, 2 across it).
 type ReaderSectionPlane = SectionPlane & { layer?: string; active?: boolean; key?: string | null };
 type ReaderGuideLine = ConstructionLine & { hidden?: boolean; layer?: string };
@@ -25,20 +26,25 @@ type ReaderDimension = Dimension & { layer?: string; alignment?: number | null }
 export const MAX_SKETCHUP_BYTES = 128 * 1024 * 1024;
 const INCH = 0.0254;
 
-/** Curve and group fields added by PushForm's reader patch (patches/openskp@1.3.0.patch). */
-interface ReaderCurve {
-  id: number;
-  /** Number of edges SketchUp records for the curve. */
-  edges: number;
-  polygon: boolean;
-  /** Arc, circle or polygon geometry in inches, angles about `normal` from `xaxis`; null for a polyline curve. */
-  arc: { center: Vec3; normal: Vec3; xaxis: Vec3; yaxis: Vec3; startAngle: number; endAngle: number } | null;
-}
-type ReaderEdge = Edge & { curve?: number | null; layer?: string };
-type ReaderDefinition = Definition & { isGroup?: boolean; curves?: ReaderCurve[] };
-// Tag folders of 2021+ files (PushForm's reader patch): each tag's folder, and the folders with their parents.
-type ReaderLayer = SkpModel['layers'][number] & { folder?: number | null };
-type ReaderModel = SkpModel & { tagFolders?: { name: string; hidden: boolean; parent: number | null }[] };
+// Tag folders of 2021+ files: each tag's folder, and the folders with their parents.
+type ReaderLayer = SkpModel['layers'][number] & { id?: number; folder?: number | null };
+export type ReaderPage = SkpModel['pages'][number] & {
+  renderingOptions?: Record<string, RenderingOption> | null;
+  renderingRecord?: Uint8Array;
+  activeSectionPlanes?: string[] | null;
+};
+export type ReaderText = Definition['texts'][number] & {
+  fontId?: number;
+  font?: SketchUpFont | null;
+};
+type ReaderModel = SkpModel & {
+  fonts?: ReadonlyMap<number, SketchUpFont>;
+  folderByTag?: ReadonlyMap<number, number>;
+  scenesUnread?: number;
+  unitsOptions?: Record<string, number | boolean> | null;
+  sectionDisplay?: { planes: boolean; cuts: boolean } | null;
+  renderingOptions?: Record<string, RenderingOption> | null;
+  tagFolders?: { name: string; hidden: boolean; parent: number | null }[] };
 
 export interface ImportProgress {
   stage: string; current: number; total: number;
@@ -248,7 +254,7 @@ export interface ImportedDisplay {
   background: Partial<BackgroundStyle>;
   modeling: Partial<ModelingColors>;
 }
-/** A SketchUp rendering option as the reader patch returns it: a number, a flag, or an r, g, b, a color in 0..255. */
+/** A decoded SketchUp rendering option: a number, a flag, or an r, g, b, a color in 0..255. */
 type RenderingOption = number | boolean | [number, number, number, number];
 
 /**
@@ -361,14 +367,14 @@ export async function readSketchUp(bytes: Uint8Array, onProgress?: (p: ImportPro
   } catch (cause) {
     throw new Error(`Could not read this SketchUp file. The reader does not support every SketchUp version or record. Try saving a copy in a newer SketchUp version. ${cause instanceof Error ? cause.message : ''}`);
   }
-  const scene = prepareSketchUp(model, onProgress, SKETCHUP_FORMAT, options);
+  const scene = prepareSketchUp({ ...model, ...sketchUpMetadata(bytes, model) }, onProgress, SKETCHUP_FORMAT, options);
   // The same hash as images added in the app, so a later import or library texture can share the asset.
   for (const image of scene.images) image.sha256 = await hashImageBytes(image.bytes);
   return scene;
 }
 
 /** Adapter boundary: tests can exercise malformed reader output without hand-writing SKP bytes. */
-export function prepareSketchUp(model: SkpModel, onProgress?: (p: ImportProgress) => void, format: ImportFormat = SKETCHUP_FORMAT,
+export function prepareSketchUp(model: ReaderModel, onProgress?: (p: ImportProgress) => void, format: ImportFormat = SKETCHUP_FORMAT,
   options: { /** The caller adds geometry of its own (mesh parts), so a model without faces is not empty. */ allowEmpty?: boolean } = {}): SketchUpImport {
   const warnings = new Set<string>();
   const warn = (message: string): void => { warnings.add(message); };
@@ -415,8 +421,7 @@ export function prepareSketchUp(model: SkpModel, onProgress?: (p: ImportProgress
   for (const [key, m] of model.materialsById) {
     const image = textureOf(m);
     const texture: ImportedMaterial['texture'] = image && { ...image,
-      // The material color is the colorize color. Older files' material type and colorize type come
-      // from PushForm's reader patch.
+      // The material color is the colorize color.
       ...(m.colorized ? { colorize: m.colorizeType === 1 ? 'tint' as const : 'shift' as const } : {}) };
     // Opacity is the material's own opacity setting (openskp's `transparency`, 1 = opaque). The color's
     // alpha byte of pre-2021 files is not opacity: textured materials store their texture's average there, and many
@@ -446,8 +451,8 @@ export function prepareSketchUp(model: SkpModel, onProgress?: (p: ImportProgress
   const counts = { reversed: 0, openParts: 0, openFaces: 0 };
   const visit = (source: Definition, key: number, depth: number): ImportedDefinition => {
     if (depth > 128) throw new Error(`${format.name} component nesting exceeds 128 levels.`);
-    const result = convertDefinition(source, key, warn, uv, counts, crossings, format);
-    convertAnnotations(source, result, tally);
+    const result = convertDefinition(source, key, warn, uv, counts, crossings, format, model.fonts);
+    convertAnnotations(source, result, tally, major >= 21);
     active.add(key);
     for (const [index, inst] of source.instances.entries()) {
       const context = `${source.name || 'Model'}: instance ${inst.name || inst.refIdx} (placement ${index + 1})`;
@@ -495,26 +500,29 @@ export function prepareSketchUp(model: SkpModel, onProgress?: (p: ImportProgress
   // SketchUp's scene flags: 1 saves the camera, 32 saves tag visibility, 64 saves the active section planes. Files without
   // flags save the camera and tag visibility.
   const saves = (flags: number | null, bit: number): boolean => flags === null || (flags & bit) !== 0;
-  const scenes: ImportedScene[] = model.pages.map(page => {
+  const scenes: ImportedScene[] = model.pages.map((page: ReaderPage) => {
+    const flags = page.captureFlags ?? null;
     const valid = page.eye && page.target && page.up && [...page.eye, ...page.target, ...page.up].every(Number.isFinite) &&
       v3len(v3sub(point(page.target), point(page.eye))) > LENGTH_TOL && v3len(page.up) > LENGTH_TOL;
-    if (!valid && saves(page.flags, 1)) warn(`Scene "${page.name}" has no usable camera; it keeps only its tag visibility.`);
+    if (!valid && saves(flags, 1)) warn(`Scene "${page.name}" has no usable camera; it keeps only its tag visibility.`);
     // Bit 2 of the flags: the scene saves its style.
-    const display = saves(page.flags, 2) ? sketchUpDisplay(page.renderingOptions) : null;
-    return { name: page.name, hiddenTags: [...page.hiddenLayers], usesTags: saves(page.flags, 32), camera: valid ? {
+    const display = saves(flags, 2) ? sketchUpDisplay(page.renderingOptions ??
+      (page.renderingRecord ? sceneRenderingOptions(page.renderingRecord, model.version) : null)) : null;
+    return { name: page.name, hiddenTags: [...page.hiddenLayers], usesTags: saves(flags, 32), camera: valid ? {
       eye: point(page.eye!), target: point(page.target!), up: v3normalize(page.up!), perspective: !page.parallel,
       fov: Number.isFinite(page.fov) && page.fov > 0 ? page.fov : 35, height: page.orthoHeight * INCH,
     } : null, display,
-      sectionPlanes: page.flags !== null && (page.flags & 64) !== 0 ? [...(page.activeSectionPlanes ?? [])] : null };
+      sectionPlanes: flags !== null && (flags & 64) !== 0 ? [...(page.activeSectionPlanes ?? [])] : null };
   });
-  if (model.scenesUnread > 0) warn(`${model.scenesUnread} saved scene(s) could not be read and are not imported.`);
+  if (model.scenesUnread && model.scenesUnread > 0) warn(`${model.scenesUnread} saved scene(s) could not be read and are not imported.`);
   return { version: model.version, root, definitions, materials, images,
     tags: (model.layers as ReaderLayer[]).map(l => {
       const texture = tagTextures.get(l.name);
-      return { name: l.name, color: color(l.color), visible: !l.hidden, ...(l.folder != null ? { folder: l.folder } : {}), ...(texture ? { texture } : {}) };
+      const folder = l.folder ?? (l.id !== undefined ? model.folderByTag?.get(l.id) : undefined);
+      return { name: l.name, color: color(l.color), visible: !l.hidden, ...(folder != null ? { folder } : {}), ...(texture ? { texture } : {}) };
     }),
     tagFolders: ((model as ReaderModel).tagFolders ?? []).map(f => ({ name: f.name, visible: !f.hidden, parent: f.parent })), scenes,
-    units: sketchUpUnits(model.unitsOptions), sectionDisplay: model.sectionDisplay ?? null,
+    units: sketchUpUnits(model.unitsOptions ?? null), sectionDisplay: model.sectionDisplay ?? null,
     // Display Section Planes and Cuts are read apart from the model's other options in newer files; a scene's saved style
     // carries them with the rest, so the model's settings compare equal to a scene's that saved the same ones.
     display: sketchUpDisplay(model.renderingOptions && model.sectionDisplay ? { DisplaySectionPlanes: model.sectionDisplay.planes,
@@ -654,11 +662,12 @@ function pictureOf(source: Definition, uv: UvContext): ImportedDefinition['pictu
 }
 
 function convertDefinition(source: Definition, key: number, warn: (m: string) => void, uv: UvContext,
-  counts: { reversed: number; openParts: number; openFaces: number }, crossings: CrossingTally, format: ImportFormat): ImportedDefinition {
+  counts: { reversed: number; openParts: number; openFaces: number }, crossings: CrossingTally, format: ImportFormat,
+  fonts: ReaderModel['fonts']): ImportedDefinition {
   const result: ImportedDefinition = { key, guid: source.guid, name: source.name, image: source.isImage,
-    group: (source as ReaderDefinition).isGroup ?? false,
+    group: source.isGroup,
     alwaysFaceCamera: source.alwaysFacesCamera, shadowsFaceSun: source.shadowsFaceSun,
-    solids: [], sheets: [], edges: [], curves: [], sectionPlanes: [], guides: [], dimensions: [], texts: convertTexts(source, warn, uv.materials), instances: [] };
+    solids: [], sheets: [], edges: [], curves: [], sectionPlanes: [], guides: [], dimensions: [], texts: convertTexts(source, warn, uv.materials, fonts), instances: [] };
   if (source.isImage) {
     const picture = pictureOf(source, uv);
     if (picture) result.picture = picture;
@@ -862,7 +871,7 @@ function convertDefinition(source: Definition, key: number, warn: (m: string) =>
       }
     }
   }
-  keepCurves(source as ReaderDefinition, vertices, result, warn, splits, omitted);
+  keepCurves(source, vertices, result, warn, splits, omitted);
   return result;
 }
 
@@ -961,8 +970,8 @@ function withoutSlivers(positions: Float64Array, indices: Uint32Array, ringStart
   return Uint32Array.from(out);
 }
 
-function edgeFlags(edge: ReaderEdge): ImportedEdgeFlags {
-  return { soft: edge.soft, smooth: edge.smooth, hidden: edge.hidden, edge: edge.id, curve: edge.curve ?? null, ...(edge.layer ? { tag: edge.layer } : {}) };
+function edgeFlags(edge: Edge): ImportedEdgeFlags {
+  return { soft: edge.soft, smooth: edge.smooth, hidden: edge.hidden, edge: edge.id, curve: edge.curveId ?? null, ...(edge.layer ? { tag: edge.layer } : {}) };
 }
 
 /**
@@ -971,10 +980,9 @@ function edgeFlags(edge: ReaderEdge): ImportedEdgeFlags {
  * stay as plain edges. A curve with an edge cut where a face's outline crosses it is freehand: its vertices
  * no longer match its arc's segments.
  */
-function keepCurves(source: ReaderDefinition, vertices: Map<number, Vec3>, result: ImportedDefinition, warn: (m: string) => void,
+function keepCurves(source: Definition, vertices: Map<number, Vec3>, result: ImportedDefinition, warn: (m: string) => void,
   splits: ReadonlyMap<number, readonly Vec3[]>, omitted: ReadonlySet<number>): void {
-  const records = source.curves ?? [];
-  if (!records.length) return;
+  if (!source.edges.some(e => e.curveId != null)) return;
   const home = new Map<number, number | 'sketch' | null>();
   const place = (edge: number, where: number | 'sketch'): void => {
     const previous = home.get(edge);
@@ -985,24 +993,23 @@ function keepCurves(source: ReaderDefinition, vertices: Map<number, Vec3>, resul
   for (const edge of result.edges) place(edge.edge, 'sketch');
   // A curve keeps the edges that were imported: an edge left out because it bounds no shaded part of a
   // crossing face (above) is not part of it, and a curve that loses one is freehand.
-  const members = new Map<number, ReaderEdge[]>(), partial = new Set<number>();
-  for (const edge of source.edges as ReaderEdge[]) {
-    if (edge.curve === null || edge.curve === undefined) continue;
-    if (omitted.has(edge.id)) { partial.add(edge.curve); continue; }
-    (members.get(edge.curve) ?? members.set(edge.curve, []).get(edge.curve)!).push(edge);
+  const members = new Map<number, Edge[]>(), partial = new Set<number>();
+  for (const edge of source.edges) {
+    const id = edge.curveId;
+    if (id == null) continue;
+    if (omitted.has(edge.id)) { partial.add(id); continue; }
+    (members.get(id) ?? members.set(id, []).get(id)!).push(edge);
   }
   let dropped = 0;
-  for (const record of records) {
-    const edges = members.get(record.id);
-    if (!edges) continue;
+  for (const [id, edges] of members) {
     const where = new Set(edges.map(e => home.get(e.id) ?? null));
     const chain = edgeChain(edges), target = [...where][0];
     if (where.size !== 1 || target === null || target === undefined || !chain) { dropped++; continue; }
     const points = chain.vertices.map(id => vertices.get(id)!);
     // Solid faces keep their edges whole, so only a curve in the sketch is cut.
     const cuts = target === 'sketch' ? edges.reduce((sum, e) => sum + (splits.get(e.id)?.length ?? 0), 0) : 0;
-    const curve = fitCurve(cuts || partial.has(record.id) ? { ...record, arc: null } : record, points, chain);
-    result.curves.push({ source: record.id, ...curve, segments: curve.segments + cuts, home: target });
+    const curve = fitCurve(cuts || partial.has(id) ? undefined : source.arcs.get(id), points, chain);
+    result.curves.push({ source: id, ...curve, segments: curve.segments + cuts, home: target });
   }
   const kept = new Set(result.curves.map(c => c.source));
   const clear = (f: ImportedEdgeFlags): void => { if (f.curve !== null && !kept.has(f.curve)) f.curve = null; };
@@ -1012,9 +1019,9 @@ function keepCurves(source: ReaderDefinition, vertices: Map<number, Vec3>, resul
 }
 
 /** Orders a curve's edges end to end. Null unless they form one open or closed chain. */
-function edgeChain(edges: ReaderEdge[]): { edges: number[]; vertices: number[]; closed: boolean } | null {
+function edgeChain(edges: Edge[]): { edges: number[]; vertices: number[]; closed: boolean } | null {
   if (!edges.length) return null;
-  const byVertex = new Map<number, ReaderEdge[]>();
+  const byVertex = new Map<number, Edge[]>();
   for (const e of edges) for (const v of [e.v1Id, e.v2Id]) (byVertex.get(v) ?? byVertex.set(v, []).get(v)!).push(e);
   if ([...byVertex.values()].some(list => list.length > 2)) return null;
   const ends = [...byVertex].filter(([, list]) => list.length === 1).map(([v]) => v);
@@ -1040,12 +1047,12 @@ function edgeChain(edges: ReaderEdge[]): { edges: number[]; vertices: number[]; 
  * them. The result is accepted only when its tessellation reproduces every vertex; otherwise the curve is
  * freehand, which keeps its edges together without claiming arc geometry.
  */
-function fitCurve(record: ReaderCurve, points: Vec3[], chain: { edges: number[]; closed: boolean }): Omit<ImportedCurve, 'source' | 'home'> {
-  const segments = chain.edges.length, arc = record.arc;
+function fitCurve(arc: ArcCurve | undefined, points: Vec3[], chain: { edges: number[]; closed: boolean }): Omit<ImportedCurve, 'source' | 'home'> {
+  const segments = chain.edges.length;
   const finite = (v: readonly number[]): boolean => v.length === 3 && v.every(Number.isFinite);
-  if (arc && finite(arc.center) && finite(arc.normal) && finite(arc.xaxis) && finite(arc.yaxis) && v3len(arc.normal) > LENGTH_TOL) {
+  if (arc && finite(arc.center) && finite(arc.normal) && finite(arc.xAxis) && finite(arc.yAxis) && v3len(arc.normal) > LENGTH_TOL) {
     const center: Vec3 = [arc.center[0]! * INCH, arc.center[1]! * INCH, arc.center[2]! * INCH];
-    const normal = v3normalize(arc.normal), radius = v3len(arc.xaxis) * INCH;
+    const normal = v3normalize(arc.normal), radius = v3len(arc.xAxis) * INCH;
     const basis = planeBasis(center, normal);
     const angle = (p: Vec3): number => { const l = basisToLocal(basis, p); return Math.atan2(l[1], l[0]); };
     const turn = (list: Vec3[]): number => {
@@ -1064,10 +1071,10 @@ function fitCurve(record: ReaderCurve, points: Vec3[], chain: { edges: number[];
       edges = [...chain.edges].reverse();
       sweep = -sweep;
     }
-    const kind: CurveKind = chain.closed ? (record.polygon ? 'polygon' : 'circle') : 'arc';
+    const kind: CurveKind = chain.closed ? (arc.polygon ? 'polygon' : 'circle') : 'arc';
     const startAngle = angle(ordered[0]!), endAngle = startAngle + (chain.closed ? 2 * Math.PI : sweep);
     const curve = { kind, center, normal, radius, startAngle, endAngle, segments };
-    const elliptical = Math.abs(v3len(arc.yaxis) * INCH - radius) > MERGE_TOL;
+    const elliptical = Math.abs(v3len(arc.yAxis) * INCH - radius) > MERGE_TOL;
     if (!elliptical) {
       const expected = tessellateCurve(curve);
       if (expected.length === ordered.length && expected.every((p, i) => v3dist(p, ordered[i]!) <= MERGE_TOL))
@@ -1094,7 +1101,7 @@ interface AnnotationTally {
 }
 
 /** Section planes, guides and dimensions, in the definition's own coordinates. */
-function convertAnnotations(source: Definition, result: ImportedDefinition, tally: AnnotationTally): void {
+function convertAnnotations(source: Definition, result: ImportedDefinition, tally: AnnotationTally, modern: boolean): void {
   const point = (p: readonly number[] | null | undefined): Vec3 | null =>
     p && p.length === 3 && p.every(Number.isFinite) ? [p[0]! * INCH, p[1]! * INCH, p[2]! * INCH] : null;
   const unit = (v: readonly number[] | null | undefined): Vec3 | null =>
@@ -1138,7 +1145,9 @@ function convertAnnotations(source: Definition, result: ImportedDefinition, tall
     else tally.skippedGuides++;
   }
   for (const dim of source.dimensions as ReaderDimension[]) {
-    const start = point(dim.a), b = point(dim.b), normal = unit(dim.normal), x = unit(dim.planeX);
+    // OpenSKP 1.11 exposes VFF 0x5bcf (plane normal) as planeX and 0x5bd0 (X) as normal.
+    const start = point(dim.a), b = point(dim.b);
+    const normal = unit(modern ? dim.planeX : dim.normal), x = unit(modern ? dim.normal : dim.planeX);
     if (!start || !b || !normal || !x || !Number.isFinite(dim.offset)) { tally.skippedDimensions++; continue; }
     // A dimension measures along its plane's X or Y axis, or between its points, within its plane.
     const delta = v3sub(b, start);
@@ -1158,18 +1167,20 @@ function convertAnnotations(source: Definition, result: ImportedDefinition, tall
  * as a view offset. Fonts, the material's color and the arrow come with the text. Text whose anchor
  * the reader does not resolve is reported and skipped.
  */
-function convertTexts(source: Definition, warn: (m: string) => void, materials: ReadonlyMap<number, ImportedMaterial>): ImportedText[] {
+function convertTexts(source: Definition, warn: (m: string) => void, materials: ReadonlyMap<number, ImportedMaterial>,
+  fonts: ReaderModel['fonts']): ImportedText[] {
   const texts: ImportedText[] = [];
   let skipped = 0;
-  for (const text of source.texts) {
-    const font = text.font && text.font.name ? { family: text.font.name, sizePt: text.font.size > 0 ? text.font.size : 12, bold: text.font.bold, italic: text.font.italic } : null;
-    const color = text.materialId !== null ? materials.get(text.materialId)?.color : undefined;
-    const arrow = text.arrowType !== null ? TEXT_ARROWS[text.arrowType] : undefined;
-    const common = { text: text.text, hidden: text.hidden, tag: text.layer, ...(font ? { font } : {}), ...(color ? { color: [...color] as Vec3 } : {}) };
-    if (text.leaderType === 0 && text.screen && text.screen.every(Number.isFinite)) {
-      texts.push({ ...common, kind: 'screen', position: [text.screen[0], text.screen[1], 0], offset: null, leader: 'none' });
+  for (const text of source.texts as ReaderText[]) {
+    const face = text.font ?? (text.fontId !== undefined ? fonts?.get(text.fontId) : undefined);
+    const font = face?.name ? { family: face.name, sizePt: face.size > 0 ? face.size : 12, bold: face.bold, italic: face.italic } : null;
+    const color = text.materialId != null ? materials.get(text.materialId)?.color : undefined;
+    const arrow = text.arrowType != null ? TEXT_ARROWS[text.arrowType] : undefined;
+    const common = { text: text.text, hidden: text.hidden, tag: text.layer ?? '', ...(font ? { font } : {}), ...(color ? { color: [...color] as Vec3 } : {}) };
+    if (text.leaderType === 0 && text.screenPosition && text.screenPosition.every(Number.isFinite)) {
+      texts.push({ ...common, kind: 'screen', position: [text.screenPosition[0], text.screenPosition[1], 0], offset: null, leader: 'none' });
     } else if (text.point && text.point.every(Number.isFinite)) {
-      const vector = text.vector && text.vector.every(Number.isFinite) ? text.vector : null;
+      const vector = text.leader && text.leader.every(Number.isFinite) ? text.leader : null;
       const view = text.leaderType === 1;
       texts.push({ ...common, kind: 'leader', position: [text.point[0] * INCH, text.point[1] * INCH, text.point[2] * INCH],
         offset: !view && vector ? [vector[0] * INCH, vector[1] * INCH, vector[2] * INCH] : null,
